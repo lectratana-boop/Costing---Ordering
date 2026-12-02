@@ -1,0 +1,251 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdminEmail() {
+      return isEmailVerified() && request.auth.token.email == 'lectratana@gmail.com';
+    }
+
+    // Validation Blueprint: UserProfile (no PII)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['member', 'admin']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: UserPrivateInfo (PII isolated)
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 1 && data.email.size() <= 254
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: OrgNode
+    function isValidOrgNode(data) {
+      return data.keys().hasAll([
+          'ownerId', 'salesManager', 'salesExecutive', 'merchandisingManager',
+          'factory', 'merchandiser', 'customer', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'salesManager', 'salesExecutive', 'merchandisingManager',
+          'factory', 'merchandiser', 'customer', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.salesManager is string && data.salesManager.size() <= 100
+        && data.salesExecutive is string && data.salesExecutive.size() >= 1 && data.salesExecutive.size() <= 100
+        && data.merchandisingManager is string && data.merchandisingManager.size() >= 1 && data.merchandisingManager.size() <= 100
+        && data.factory is string && data.factory.size() >= 1 && data.factory.size() <= 50
+        && data.merchandiser is string && data.merchandiser.size() >= 1 && data.merchandiser.size() <= 120
+        && data.customer is string && data.customer.size() >= 1 && data.customer.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: CostOrdEntry
+    function isValidCostOrdEntry(data) {
+      return data.keys().hasAll([
+          'ownerId', 'date', 'season', 'customer', 'style', 'color',
+          'entryType', 'status', 'cu', 'fabricType', 'url',
+          'salesManager', 'salesExecutive', 'merchandisingManager',
+          'factory', 'merchandiser', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'date', 'season', 'customer', 'style', 'color',
+          'entryType', 'status', 'cu', 'fabricType', 'url',
+          'salesManager', 'salesExecutive', 'merchandisingManager',
+          'factory', 'merchandiser', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.season is string && data.season.size() >= 1 && data.season.size() <= 40
+        && data.customer is string && data.customer.size() >= 1 && data.customer.size() <= 120
+        && data.style is string && data.style.size() >= 1 && data.style.size() <= 120
+        && data.color is string && data.color.size() <= 80
+        && data.entryType in ['Costing', 'Ordering']
+        && data.status in ['En cours', 'Terminé', 'Validé']
+        && (data.cu is number) && data.cu >= 0 && data.cu <= 1000000
+        && data.fabricType is string && data.fabricType.size() <= 120
+        && data.url is string && data.url.size() <= 500
+        && data.salesManager is string && data.salesManager.size() <= 100
+        && data.salesExecutive is string && data.salesExecutive.size() <= 100
+        && data.merchandisingManager is string && data.merchandisingManager.size() <= 100
+        && data.factory is string && data.factory.size() <= 50
+        && data.merchandiser is string && data.merchandiser.size() <= 120
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Users Collection (Public non-PII metadata)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdminEmail());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdminEmail());
+
+      allow create: if isEmailVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && isOwner(userId)
+        && incoming().uid == request.auth.uid
+        && (incoming().role == 'member' || isAdminEmail())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isEmailVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && (isOwner(userId) || isAdminEmail())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdminEmail() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'updatedAt'])) ||
+          (isOwner(userId) && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+        );
+
+      allow delete: if isAdminEmail() && isValidId(userId);
+
+      // Private PII Subcollection
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdminEmail());
+        allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdminEmail());
+
+        allow create: if isEmailVerified()
+          && isValidId(userId)
+          && isValidId(docId)
+          && isValidUserPrivateInfo(incoming())
+          && isOwner(userId)
+          && incoming().uid == request.auth.uid
+          && incoming().updatedAt == request.time;
+
+        allow update: if isEmailVerified()
+          && isValidId(userId)
+          && isValidId(docId)
+          && isValidUserPrivateInfo(incoming())
+          && (isOwner(userId) || isAdminEmail())
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdminEmail());
+      }
+    }
+
+    // OrgNodes Collection (Organizational Genealogy)
+    match /orgNodes/{nodeId} {
+      allow get: if isValidId(nodeId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdminEmail());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdminEmail());
+
+      allow create: if isEmailVerified()
+        && isValidId(nodeId)
+        && isValidOrgNode(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isEmailVerified()
+        && isValidId(nodeId)
+        && isValidOrgNode(incoming())
+        && (existing().ownerId == request.auth.uid || isAdminEmail())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdminEmail() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'salesManager', 'salesExecutive', 'merchandisingManager',
+            'factory', 'merchandiser', 'customer', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isEmailVerified()
+        && isValidId(nodeId)
+        && (existing().ownerId == request.auth.uid || isAdminEmail());
+    }
+
+    // CostOrdEntries Collection (Daily Costing & Ordering Database)
+    match /costOrdEntries/{entryId} {
+      allow get: if isValidId(entryId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdminEmail());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdminEmail());
+
+      allow create: if isEmailVerified()
+        && isValidId(entryId)
+        && isValidCostOrdEntry(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isEmailVerified()
+        && isValidId(entryId)
+        && isValidCostOrdEntry(incoming())
+        && (existing().ownerId == request.auth.uid || isAdminEmail())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdminEmail() ||
+          (
+            existing().status != 'Validé'
+            && (
+              // Action 1: Update entry details (excluding status validation lock)
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'date', 'season', 'customer', 'style', 'color',
+                'entryType', 'cu', 'fabricType', 'url',
+                'salesManager', 'salesExecutive', 'merchandisingManager',
+                'factory', 'merchandiser', 'notes', 'updatedAt'
+              ]) ||
+              // Action 2: Update workflow status
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+              // Action 3: Full edit including status
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'date', 'season', 'customer', 'style', 'color',
+                'entryType', 'status', 'cu', 'fabricType', 'url',
+                'salesManager', 'salesExecutive', 'merchandisingManager',
+                'factory', 'merchandiser', 'notes', 'updatedAt'
+              ])
+            )
+          )
+        );
+
+      allow delete: if isEmailVerified()
+        && isValidId(entryId)
+        && (existing().ownerId == request.auth.uid || isAdminEmail())
+        && (isAdminEmail() || existing().status != 'Validé');
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Cost - Ord",
+  "description": "Base de données quotidienne de suivi Costing & Ordering et annuaire généalogique des équipes Sales, Merchandising, Usines et Clients.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

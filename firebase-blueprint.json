@@ -1,0 +1,251 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public profile metadata for an authenticated Cost - Ord workspace user (no PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Authentication user UID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name shown in workspace."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["member", "admin"],
+          "description": "Role within the application."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Private PII contact information isolated from public user documents.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "OrgNode": {
+      "title": "OrgNode",
+      "description": "Organizational genealogy node linking Sales Manager, Sales Executive, Merchandising Manager, Factory, Merchandiser, and Customer.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "salesManager": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "salesExecutive": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "merchandisingManager": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "factory": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "merchandiser": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "customer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "salesManager",
+        "salesExecutive",
+        "merchandisingManager",
+        "factory",
+        "merchandiser",
+        "customer",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CostOrdEntry": {
+      "title": "CostOrdEntry",
+      "description": "Daily completed Costing or Ordering record linked to a customer and organizational lineage.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "season": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "customer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "style": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "color": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "entryType": {
+          "type": "string",
+          "enum": ["Costing", "Ordering"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["En cours", "Terminé", "Validé"]
+        },
+        "cu": {
+          "type": "number"
+        },
+        "fabricType": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "salesManager": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "salesExecutive": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "merchandisingManager": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "factory": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "merchandiser": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "date",
+        "season",
+        "customer",
+        "style",
+        "color",
+        "entryType",
+        "status",
+        "cu",
+        "fabricType",
+        "url",
+        "salesManager",
+        "salesExecutive",
+        "merchandisingManager",
+        "factory",
+        "merchandiser",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profiles without PII."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Private PII contact data restricted to owner or admin."
+    },
+    "/orgNodes/{nodeId}": {
+      "schema": { "$ref": "#/entities/OrgNode" },
+      "description": "Organizational genealogy branches connecting Sales Executive, Merchandising Manager, Factory, Merchandiser, and Customer."
+    },
+    "/costOrdEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/CostOrdEntry" },
+      "description": "Daily completed Costing and Ordering database entries."
+    }
+  }
+}
