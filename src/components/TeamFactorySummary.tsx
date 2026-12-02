@@ -144,41 +144,41 @@ export const TeamFactorySummary: React.FC<TeamFactorySummaryProps> = ({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="w-full text-left border-collapse text-[13px]">
             <thead>
-              <tr className="border-b-2 border-slate-300 bg-slate-100 text-slate-700 font-semibold">
-                <th className="py-2.5 px-4 border-r border-slate-200">Factorie</th>
-                <th className="py-2.5 px-4 border-r border-slate-200">Sales Executives</th>
-                <th className="py-2.5 px-4 text-right border-r border-slate-200">Merchandisers</th>
-                <th className="py-2.5 px-4 text-right border-r border-slate-200">Customers</th>
-                <th className="py-2.5 px-4 text-right border-r border-slate-200">Costings</th>
-                <th className="py-2.5 px-4 text-right">Orderings</th>
+              <tr className="border-b-2 border-slate-300 bg-slate-100 text-slate-700 font-bold text-xs">
+                <th className="py-1 px-2 border-r border-slate-200">Factorie</th>
+                <th className="py-1 px-2 border-r border-slate-200">Sales Executives</th>
+                <th className="py-1 px-2 text-right border-r border-slate-200">Merchandisers</th>
+                <th className="py-1 px-2 text-right border-r border-slate-200">Customers</th>
+                <th className="py-1 px-2 text-right border-r border-slate-200">Costings</th>
+                <th className="py-1 px-2 text-right">Orderings</th>
               </tr>
             </thead>
             <tbody>
               {byFactory.map((row, idx) => (
                 <tr
                   key={row.factory}
-                  className={`border-b border-slate-300 transition-colors hover:bg-indigo-50/70 ${
+                  className={`border-b border-slate-300 transition-colors hover:bg-indigo-50/70 leading-tight ${
                     idx % 2 === 0 ? 'bg-white' : 'bg-sky-50/40'
                   }`}
                 >
-                  <td className="py-1.5 px-3 font-bold text-sky-900 font-mono-tabular bg-sky-50/50 border-r border-slate-200">
+                  <td className="py-0.5 px-2 font-bold text-sky-900 font-mono-tabular bg-sky-50/50 border-r border-slate-200">
                     {row.factory}
                   </td>
-                  <td className="py-1.5 px-3 text-slate-800 border-r border-slate-200">
+                  <td className="py-0.5 px-2 text-slate-800 border-r border-slate-200">
                     {Array.from(row.executives).join(', ') || '—'}
                   </td>
-                  <td className="py-1.5 px-3 text-right font-mono-tabular text-slate-900 border-r border-slate-200">
+                  <td className="py-0.5 px-2 text-right font-mono-tabular text-slate-900 border-r border-slate-200">
                     {row.merchandisers.size}
                   </td>
-                  <td className="py-1.5 px-3 text-right font-mono-tabular text-slate-900 border-r border-slate-200">
+                  <td className="py-0.5 px-2 text-right font-mono-tabular text-slate-900 border-r border-slate-200">
                     {row.customers.size}
                   </td>
-                  <td className="py-1.5 px-3 text-right font-mono-tabular font-semibold text-indigo-900 bg-indigo-50/40 border-r border-slate-200">
+                  <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-indigo-900 bg-indigo-50/40 border-r border-slate-200">
                     {row.costings}
                   </td>
-                  <td className="py-1.5 px-3 text-right font-mono-tabular font-semibold text-emerald-900 bg-emerald-50/40">
+                  <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-emerald-900 bg-emerald-50/40">
                     {row.orderings}
                   </td>
                 </tr>
@@ -190,7 +190,7 @@ export const TeamFactorySummary: React.FC<TeamFactorySummaryProps> = ({
 
       {/* Sales Executive Breakdown */}
       <section className="bg-white border border-slate-300 rounded-xl overflow-hidden surface-3d">
-        <div className="px-5 py-4 border-b border-slate-300 bg-gradient-to-r from-violet-100/80 via-indigo-50 to-amber-100/75 flex items-center justify-between gap-4">
+        <div className="px-4 py-2.5 border-b border-slate-300 bg-gradient-to-r from-violet-100/80 via-indigo-50 to-amber-100/75 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <UserCheck className="w-4 h-4 text-slate-800" />
             <div>
@@ -205,7 +205,7 @@ export const TeamFactorySummary: React.FC<TeamFactorySummaryProps> = ({
           <button
             type="button"
             onClick={onInspectInGenealogy}
-            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-indigo-800 bg-white/90 border border-indigo-200 rounded-lg hover:bg-white btn-3d-light cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-indigo-800 bg-white/90 border border-indigo-200 rounded-lg hover:bg-white btn-3d-light cursor-pointer whitespace-nowrap"
           >
             Explorer l’arbre
             <ArrowUpRight className="w-3.5 h-3.5" />
@@ -213,45 +213,45 @@ export const TeamFactorySummary: React.FC<TeamFactorySummaryProps> = ({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="w-full text-left border-collapse text-[13px]">
             <thead>
-              <tr className="border-b-2 border-slate-300 bg-slate-100 text-slate-700 font-semibold">
-                <th className="py-2.5 px-4 border-r border-slate-200">Sales Executive</th>
-                <th className="py-2.5 px-4 border-r border-slate-200">Merch. Managers</th>
-                <th className="py-2.5 px-4 border-r border-slate-200">Factories</th>
-                <th className="py-2.5 px-4 text-right border-r border-slate-200">Merchandisers</th>
-                <th className="py-2.5 px-4 text-right border-r border-slate-200">Customers</th>
-                <th className="py-2.5 px-4 text-right border-r border-slate-200">Costings</th>
-                <th className="py-2.5 px-4 text-right">Orderings</th>
+              <tr className="border-b-2 border-slate-300 bg-slate-100 text-slate-700 font-bold text-xs">
+                <th className="py-1 px-2 border-r border-slate-200">Sales Executive</th>
+                <th className="py-1 px-2 border-r border-slate-200">Merch. Managers</th>
+                <th className="py-1 px-2 border-r border-slate-200">Factories</th>
+                <th className="py-1 px-2 text-right border-r border-slate-200">Merchandisers</th>
+                <th className="py-1 px-2 text-right border-r border-slate-200">Customers</th>
+                <th className="py-1 px-2 text-right border-r border-slate-200">Costings</th>
+                <th className="py-1 px-2 text-right">Orderings</th>
               </tr>
             </thead>
             <tbody>
               {byExecutive.map((row, idx) => (
                 <tr
                   key={row.salesExecutive}
-                  className={`border-b border-slate-300 transition-colors hover:bg-indigo-50/70 ${
+                  className={`border-b border-slate-300 transition-colors hover:bg-indigo-50/70 leading-tight ${
                     idx % 2 === 0 ? 'bg-white' : 'bg-violet-50/35'
                   }`}
                 >
-                  <td className="py-3 px-4 font-bold text-slate-900 border-r border-slate-200">
+                  <td className="py-0.5 px-2 font-bold text-slate-900 border-r border-slate-200">
                     {row.salesExecutive}
                   </td>
-                  <td className="py-3 px-4 text-slate-800 border-r border-slate-200">
+                  <td className="py-0.5 px-2 text-slate-800 border-r border-slate-200">
                     {Array.from(row.managers).join(', ')}
                   </td>
-                  <td className="py-3 px-4 font-mono-tabular text-slate-800 border-r border-slate-200">
+                  <td className="py-0.5 px-2 font-mono-tabular text-slate-800 border-r border-slate-200">
                     {Array.from(row.factories).join(' · ')}
                   </td>
-                  <td className="py-3 px-4 text-right font-mono-tabular text-slate-900 border-r border-slate-200">
+                  <td className="py-0.5 px-2 text-right font-mono-tabular text-slate-900 border-r border-slate-200">
                     {row.merchandisers.size}
                   </td>
-                  <td className="py-3 px-4 text-right font-mono-tabular text-slate-900 border-r border-slate-200">
+                  <td className="py-0.5 px-2 text-right font-mono-tabular text-slate-900 border-r border-slate-200">
                     {row.customers.size}
                   </td>
-                  <td className="py-3 px-4 text-right font-mono-tabular font-semibold text-indigo-900 bg-indigo-50/40 border-r border-slate-200">
+                  <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-indigo-900 bg-indigo-50/40 border-r border-slate-200">
                     {row.costings}
                   </td>
-                  <td className="py-3 px-4 text-right font-mono-tabular font-semibold text-emerald-900 bg-emerald-50/40">
+                  <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-emerald-900 bg-emerald-50/40">
                     {row.orderings}
                   </td>
                 </tr>

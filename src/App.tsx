@@ -45,6 +45,8 @@ import {
 import {
   buildSeedCostOrdEntries,
   buildSeedOrgNodes,
+  getCurrentWeekStartIso,
+  getWeekStartIso,
   normalizeText,
 } from './data/orgHierarchySeed';
 import { DailyDatabaseView } from './components/DailyDatabaseView';
@@ -57,7 +59,7 @@ import { TeamFactorySummary } from './components/TeamFactorySummary';
 import { EntryFormModal } from './components/EntryFormModal';
 import { OrgNodeModal } from './components/OrgNodeModal';
 
-const LOCAL_ENTRIES_KEY = 'cost_ord_preview_entries_v1';
+const LOCAL_ENTRIES_KEY = 'cost_ord_preview_entries_v2';
 const LOCAL_ORG_KEY = 'cost_ord_preview_org_v1';
 
 function createSafeId(prefix: string): string {
@@ -124,7 +126,8 @@ export default function App() {
     seasonFilter: '',
     category: 'all',
     categoryValue: '',
-    groupByDay: true,
+    periodScope: 'current_week',
+    groupMode: 'week',
   });
 
   const isAdmin = Boolean(
@@ -133,6 +136,23 @@ export default function App() {
 
   const entries = user ? cloudEntries : localEntries;
   const orgNodes = user ? cloudOrgNodes : localOrgNodes;
+
+  const currentWeekStartIso = getCurrentWeekStartIso();
+
+  const archivedOrderingCount = useMemo(() => {
+    return entries.filter(
+      (e) => e.entryType === 'Ordering' && e.date < currentWeekStartIso
+    ).length;
+  }, [entries, currentWeekStartIso]);
+
+  const isSearchActive =
+    Boolean(dbFilters.searchQuery.trim()) ||
+    Boolean(dbFilters.selectedDate) ||
+    Boolean(dbFilters.seasonFilter) ||
+    (dbFilters.category !== 'all' && Boolean(dbFilters.categoryValue));
+
+  const isSearchExpandingArchives =
+    dbFilters.periodScope === 'current_week' && isSearchActive;
 
   const uniqueDates = useMemo(() => {
     return Array.from(new Set(entries.map((e) => e.date).filter(Boolean))).sort((a, b) =>
@@ -163,16 +183,27 @@ export default function App() {
   const filteredEntries = useMemo(() => {
     const q = normalizeText(dbFilters.searchQuery);
     const catVal = normalizeText(dbFilters.categoryValue);
+    const cat = dbFilters.category;
 
     return entries
       .filter((entry) => {
+        if (dbFilters.periodScope === 'current_week' && !isSearchActive) {
+          if (entry.entryType === 'Ordering' && entry.date < currentWeekStartIso) {
+            return false;
+          }
+        } else if (dbFilters.periodScope === 'archives') {
+          if (!(entry.entryType === 'Ordering' && entry.date < currentWeekStartIso)) {
+            return false;
+          }
+        }
+
         if (dbFilters.selectedDate && entry.date !== dbFilters.selectedDate) return false;
         if (dbFilters.typeFilter !== 'ALL' && entry.entryType !== dbFilters.typeFilter) return false;
         if (dbFilters.statusFilter !== 'ALL' && entry.status !== dbFilters.statusFilter) return false;
         if (dbFilters.seasonFilter && entry.season !== dbFilters.seasonFilter) return false;
 
-        if (dbFilters.category !== 'all' && catVal) {
-          if (normalizeText(entry[dbFilters.category] || '') !== catVal) return false;
+        if (cat !== 'all' && catVal) {
+          if (normalizeText(entry[cat] || '') !== catVal) return false;
         }
 
         if (!q) return true;
@@ -194,7 +225,18 @@ export default function App() {
         if (d !== 0) return d;
         return a.customer.localeCompare(b.customer, 'fr');
       });
-  }, [entries, dbFilters]);
+  }, [entries, dbFilters, isSearchActive, currentWeekStartIso]);
+
+  const groupedByWeek = useMemo<[string, CostOrdEntry[]][]>(() => {
+    const map = new Map<string, CostOrdEntry[]>();
+    filteredEntries.forEach((e) => {
+      const weekKey = getWeekStartIso(e.date);
+      const list = map.get(weekKey) || [];
+      list.push(e);
+      map.set(weekKey, list);
+    });
+    return Array.from(map.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+  }, [filteredEntries]);
 
   const groupedByDate = useMemo<[string, CostOrdEntry[]][]>(() => {
     const map = new Map<string, CostOrdEntry[]>();
@@ -227,7 +269,8 @@ export default function App() {
     dbFilters.typeFilter !== 'ALL' ||
     dbFilters.statusFilter !== 'ALL' ||
     Boolean(dbFilters.seasonFilter) ||
-    dbFilters.category !== 'all';
+    dbFilters.category !== 'all' ||
+    dbFilters.periodScope !== 'current_week';
 
   const handleResetDbFilters = () => {
     setDbFilters((prev) => ({
@@ -239,6 +282,7 @@ export default function App() {
       seasonFilter: '',
       category: 'all',
       categoryValue: '',
+      periodScope: 'current_week',
     }));
   };
 
@@ -799,6 +843,8 @@ export default function App() {
               }
               onResetFilters={handleResetDbFilters}
               hasFilters={hasDbFilters}
+              isSearchExpandingArchives={isSearchExpandingArchives}
+              archivedOrderingCount={archivedOrderingCount}
               uniqueDates={uniqueDates}
               uniqueSeasons={uniqueSeasons}
               categoryValues={categoryValues}
@@ -941,8 +987,12 @@ export default function App() {
               {activeTab === 'database' && (
                 <DailyDatabaseView
                   filteredEntries={filteredEntries}
+                  groupedByWeek={groupedByWeek}
                   groupedByDate={groupedByDate}
-                  groupByDay={dbFilters.groupByDay}
+                  groupMode={dbFilters.groupMode}
+                  periodScope={dbFilters.periodScope}
+                  currentWeekStartIso={currentWeekStartIso}
+                  isSearchExpandingArchives={isSearchExpandingArchives}
                   hasFilters={hasDbFilters}
                   isAdmin={isAdmin}
                   onResetFilters={handleResetDbFilters}

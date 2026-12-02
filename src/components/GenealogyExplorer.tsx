@@ -567,49 +567,49 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="w-full text-left border-collapse text-[13px]">
             <thead>
-              <tr className="border-b-2 border-slate-300 bg-slate-100 text-slate-700 font-semibold">
-                <th className="py-2.5 px-4 whitespace-nowrap border-r border-slate-200">Sales Manager</th>
-                <th className="py-2.5 px-4 whitespace-nowrap border-r border-slate-200">Sales Executive</th>
-                <th className="py-2.5 px-4 whitespace-nowrap border-r border-slate-200">Merch. Manager</th>
-                <th className="py-2.5 px-4 whitespace-nowrap border-r border-slate-200">Factorie</th>
-                <th className="py-2.5 px-4 whitespace-nowrap border-r border-slate-200">Merchandiser</th>
-                <th className="py-2.5 px-4 whitespace-nowrap border-r border-slate-200">Customer</th>
-                <th className="py-2.5 px-4 text-right whitespace-nowrap">Action</th>
+              <tr className="border-b-2 border-slate-300 bg-slate-100 text-slate-700 font-bold text-xs">
+                <th className="py-1 px-2 whitespace-nowrap border-r border-slate-200">Sales Manager</th>
+                <th className="py-1 px-2 whitespace-nowrap border-r border-slate-200">Sales Executive</th>
+                <th className="py-1 px-2 whitespace-nowrap border-r border-slate-200">Merch. Manager</th>
+                <th className="py-1 px-2 whitespace-nowrap border-r border-slate-200">Factorie</th>
+                <th className="py-1 px-2 whitespace-nowrap border-r border-slate-200">Merchandiser</th>
+                <th className="py-1 px-2 whitespace-nowrap border-r border-slate-200">Customer</th>
+                <th className="py-1 px-2 text-right whitespace-nowrap">Action</th>
               </tr>
             </thead>
             <tbody>
               {filteredNodes.map((node, idx) => (
                 <tr
                   key={node.id}
-                  className={`border-b border-slate-300 transition-colors hover:bg-indigo-50/70 ${
+                  className={`border-b border-slate-300 transition-colors hover:bg-indigo-50/70 leading-tight ${
                     idx % 2 === 0 ? 'bg-white' : 'bg-sky-50/35'
                   }`}
                 >
-                  <td className="py-2.5 px-4 text-slate-600 border-r border-slate-200">
+                  <td className="py-0.5 px-2 text-slate-600 border-r border-slate-200">
                     {node.salesManager || '—'}
                   </td>
-                  <td className="py-2.5 px-4 font-semibold text-slate-900 border-r border-slate-200">
+                  <td className="py-0.5 px-2 font-semibold text-slate-900 border-r border-slate-200">
                     {node.salesExecutive}
                   </td>
-                  <td className="py-2.5 px-4 text-slate-800 border-r border-slate-200">
+                  <td className="py-0.5 px-2 text-slate-800 border-r border-slate-200">
                     {node.merchandisingManager}
                   </td>
-                  <td className="py-2.5 px-4 font-mono-tabular font-semibold text-sky-900 bg-sky-50/50 border-r border-slate-200">
+                  <td className="py-0.5 px-2 font-mono-tabular font-semibold text-sky-900 bg-sky-50/50 border-r border-slate-200">
                     {node.factory}
                   </td>
-                  <td className="py-2.5 px-4 text-slate-900 border-r border-slate-200">
+                  <td className="py-0.5 px-2 text-slate-900 border-r border-slate-200">
                     {node.merchandiser}
                   </td>
-                  <td className="py-2.5 px-4 font-semibold text-slate-900 border-r border-slate-200">
+                  <td className="py-0.5 px-2 font-semibold text-slate-900 border-r border-slate-200">
                     {node.customer}
                   </td>
-                  <td className="py-2.5 px-4 text-right">
+                  <td className="py-0.5 px-2 text-right">
                     <button
                       type="button"
                       onClick={() => onCreateEntryForLineage(node)}
-                      className="text-indigo-700 hover:underline font-semibold cursor-pointer whitespace-nowrap"
+                      className="text-indigo-700 hover:underline font-semibold cursor-pointer whitespace-nowrap text-xs"
                     >
                       + Saisir Cost/Ord
                     </button>
@@ -623,7 +623,7 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
 
       {/* Related Costing & Ordering Entries */}
       <section className="bg-white border border-slate-300 rounded-xl overflow-hidden surface-3d">
-        <div className="px-5 py-4 border-b border-slate-300 bg-gradient-to-r from-emerald-100/70 via-teal-50/60 to-sky-100/70 flex items-center justify-between">
+        <div className="px-4 py-2.5 border-b border-slate-300 bg-gradient-to-r from-emerald-100/70 via-teal-50/60 to-sky-100/70 flex items-center justify-between">
           <div>
             <h3 className="text-sm font-semibold text-slate-900">
               Costings & Orderings associés ({relatedEntries.length})
@@ -639,49 +639,49 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full text-left border-collapse text-[13px]">
               <thead>
-                <tr className="border-b-2 border-slate-300 bg-slate-100 text-slate-700 font-semibold">
-                  <th className="py-2.5 px-4 border-r border-slate-200">Date</th>
-                  <th className="py-2.5 px-4 border-r border-slate-200">Saison</th>
-                  <th className="py-2.5 px-4 border-r border-slate-200">Customer</th>
-                  <th className="py-2.5 px-4 border-r border-slate-200">Style</th>
-                  <th className="py-2.5 px-4 border-r border-slate-200">Type</th>
-                  <th className="py-2.5 px-4 text-right border-r border-slate-200">CU</th>
-                  <th className="py-2.5 px-4 border-r border-slate-200">Type Fabric</th>
-                  <th className="py-2.5 px-4 text-right">Ouvrir</th>
+                <tr className="border-b-2 border-slate-300 bg-slate-100 text-slate-700 font-bold text-xs">
+                  <th className="py-1 px-2 border-r border-slate-200">Date</th>
+                  <th className="py-1 px-2 border-r border-slate-200">Saison</th>
+                  <th className="py-1 px-2 border-r border-slate-200">Customer</th>
+                  <th className="py-1 px-2 border-r border-slate-200">Style</th>
+                  <th className="py-1 px-2 border-r border-slate-200">Type</th>
+                  <th className="py-1 px-2 text-right border-r border-slate-200">CU</th>
+                  <th className="py-1 px-2 border-r border-slate-200">Type Fabric</th>
+                  <th className="py-1 px-2 text-right">Ouvrir</th>
                 </tr>
               </thead>
               <tbody>
                 {relatedEntries.map((entry, idx) => (
                   <tr
                     key={entry.id}
-                    className={`border-b border-slate-300 transition-colors hover:bg-indigo-50/70 ${
+                    className={`border-b border-slate-300 transition-colors hover:bg-indigo-50/70 leading-tight ${
                       idx % 2 === 0 ? 'bg-white' : 'bg-emerald-50/30'
                     }`}
                   >
-                    <td className="py-2.5 px-4 font-mono-tabular text-slate-800 whitespace-nowrap border-r border-slate-200">
+                    <td className="py-0.5 px-2 font-mono-tabular text-slate-800 whitespace-nowrap border-r border-slate-200">
                       {formatShortDate(entry.date)}
                     </td>
-                    <td className="py-2.5 px-4 text-slate-800 border-r border-slate-200">{entry.season}</td>
-                    <td className="py-2.5 px-4 font-semibold text-slate-900 border-r border-slate-200">
+                    <td className="py-0.5 px-2 text-slate-800 border-r border-slate-200">{entry.season}</td>
+                    <td className="py-0.5 px-2 font-semibold text-slate-900 border-r border-slate-200">
                       {entry.customer}
                     </td>
-                    <td className="py-2.5 px-4 text-slate-900 border-r border-slate-200">{entry.style}</td>
-                    <td className="py-2.5 px-4 font-semibold text-slate-800 border-r border-slate-200">
+                    <td className="py-0.5 px-2 text-slate-900 border-r border-slate-200">{entry.style}</td>
+                    <td className="py-0.5 px-2 font-semibold text-slate-800 border-r border-slate-200">
                       {entry.entryType} · {entry.status}
                     </td>
-                    <td className="py-2.5 px-4 text-right font-mono-tabular font-semibold text-slate-900 border-r border-slate-200">
+                    <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-slate-900 border-r border-slate-200">
                       {entry.cu.toFixed(2)}
                     </td>
-                    <td className="py-2.5 px-4 text-slate-700 border-r border-slate-200">
+                    <td className="py-0.5 px-2 text-slate-700 border-r border-slate-200">
                       {entry.fabricType || '—'}
                     </td>
-                    <td className="py-2.5 px-4 text-right">
+                    <td className="py-0.5 px-2 text-right">
                       <button
                         type="button"
                         onClick={() => onOpenEntry(entry)}
-                        className="text-indigo-700 hover:underline font-semibold cursor-pointer"
+                        className="text-indigo-700 hover:underline font-semibold cursor-pointer text-xs"
                       >
                         Modifier
                       </button>

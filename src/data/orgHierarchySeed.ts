@@ -166,6 +166,46 @@ export function buildSeedCostOrdEntries(ownerId = 'local-preview'): CostOrdEntry
       merchandiser: 'Ando',
       notes: '',
     },
+    {
+      id: 'entry-seed-005',
+      ownerId,
+      date: '2026-11-26',
+      season: 'SS27',
+      customer: 'Woolworths T48',
+      style: 'WW-POPLIN-48',
+      color: 'White',
+      entryType: 'Ordering',
+      status: 'Validé',
+      cu: 1.45,
+      fabricType: 'Poplin 50s',
+      url: 'https://prnt.sc/Ype83XrHRnyd',
+      salesManager: '',
+      salesExecutive: 'Zo',
+      merchandisingManager: 'Ravaka',
+      factory: 'TANA',
+      merchandiser: 'Mireille',
+      notes: 'Ordering semaine précédente',
+    },
+    {
+      id: 'entry-seed-006',
+      ownerId,
+      date: '2026-11-19',
+      season: 'SS27',
+      customer: 'Mango Mens',
+      style: 'MNG-DENIM-21',
+      color: 'Indigo',
+      entryType: 'Ordering',
+      status: 'Terminé',
+      cu: 1.82,
+      fabricType: 'Chambray 6oz',
+      url: 'https://prnt.sc/wP61cqNykQYj',
+      salesManager: '',
+      salesExecutive: 'Rabin',
+      merchandisingManager: 'Tsiry',
+      factory: 'ABE',
+      merchandiser: 'Christina',
+      notes: 'Ordering archivé S47',
+    },
   ];
 }
 
@@ -177,18 +217,81 @@ export function normalizeText(value: string): string {
     .trim();
 }
 
+const SHORT_MONTHS = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc'];
+
 export function formatShortDate(isoDate: string): string {
   if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate;
   const [y, m, d] = isoDate.split('-').map(Number);
-  const months = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc'];
-  const monthLabel = months[(m - 1 + 12) % 12] || '';
+  const monthLabel = SHORT_MONTHS[(m - 1 + 12) % 12] || '';
   return `${d} ${monthLabel} ${y}`;
 }
 
 export function formatCompactDate(isoDate: string): string {
   if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate;
+  const [, m, d] = isoDate.split('-').map(Number);
+  const monthLabel = SHORT_MONTHS[(m - 1 + 12) % 12] || '';
+  return `${d} ${monthLabel}`;
+}
+
+function parseUtcDate(isoDate: string): Date {
   const [y, m, d] = isoDate.split('-').map(Number);
-  const months = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc'];
-  const monthLabel = months[(m - 1 + 12) % 12] || '';
-  return `${d} ${monthLabel} ${String(y).slice(-2)}`;
+  return new Date(Date.UTC(y, m - 1, d));
+}
+
+function toIsoDateUtc(date: Date): string {
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(date.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getTodayIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getWeekStartIso(isoDate: string): string {
+  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate;
+  const dt = parseUtcDate(isoDate);
+  const day = dt.getUTCDay(); // 0=Sun, 1=Mon, ...
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  dt.setUTCDate(dt.getUTCDate() + diffToMonday);
+  return toIsoDateUtc(dt);
+}
+
+export function getCurrentWeekStartIso(): string {
+  return getWeekStartIso(getTodayIso());
+}
+
+export function getWeekEndIso(weekStartIso: string): string {
+  if (!weekStartIso || !/^\d{4}-\d{2}-\d{2}$/.test(weekStartIso)) return weekStartIso;
+  const dt = parseUtcDate(weekStartIso);
+  dt.setUTCDate(dt.getUTCDate() + 6);
+  return toIsoDateUtc(dt);
+}
+
+export function getIsoWeekNumber(isoDate: string): number {
+  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return 0;
+  const dt = parseUtcDate(isoDate);
+  const dayNum = dt.getUTCDay() || 7;
+  dt.setUTCDate(dt.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(dt.getUTCFullYear(), 0, 1));
+  return Math.ceil(((dt.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+}
+
+export function formatWeekRangeLabel(weekStartIso: string): string {
+  if (!weekStartIso || !/^\d{4}-\d{2}-\d{2}$/.test(weekStartIso)) return weekStartIso;
+  const endIso = getWeekEndIso(weekStartIso);
+  const weekNum = getIsoWeekNumber(weekStartIso);
+  const [sy, sm, sd] = weekStartIso.split('-').map(Number);
+  const [ey, em, ed] = endIso.split('-').map(Number);
+  const sMon = SHORT_MONTHS[(sm - 1 + 12) % 12] || '';
+  const eMon = SHORT_MONTHS[(em - 1 + 12) % 12] || '';
+  if (sy === ey && sm === em) {
+    return `Sem. ${weekNum} · ${sd}–${ed} ${eMon} ${ey}`;
+  }
+  return `Sem. ${weekNum} · ${sd} ${sMon} – ${ed} ${eMon} ${ey}`;
 }

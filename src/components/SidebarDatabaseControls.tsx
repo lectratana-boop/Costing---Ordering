@@ -1,7 +1,10 @@
 import React from 'react';
-import { Download, Layers, List, RotateCcw, Search } from 'lucide-react';
+import { Archive, CalendarRange, Download, Layers, List, RotateCcw, Search } from 'lucide-react';
 import { EntryStatus, EntryType, SearchCategory } from '../types/costOrd';
 import { formatShortDate } from '../data/orgHierarchySeed';
+
+export type PeriodScope = 'current_week' | 'archives' | 'all';
+export type GroupMode = 'week' | 'day' | 'flat';
 
 export interface DatabaseFiltersState {
   searchQuery: string;
@@ -11,7 +14,8 @@ export interface DatabaseFiltersState {
   seasonFilter: string;
   category: SearchCategory;
   categoryValue: string;
-  groupByDay: boolean;
+  periodScope: PeriodScope;
+  groupMode: GroupMode;
 }
 
 interface SidebarDatabaseControlsProps {
@@ -19,6 +23,8 @@ interface SidebarDatabaseControlsProps {
   onChangeFilters: (next: Partial<DatabaseFiltersState>) => void;
   onResetFilters: () => void;
   hasFilters: boolean;
+  isSearchExpandingArchives: boolean;
+  archivedOrderingCount: number;
   uniqueDates: string[];
   uniqueSeasons: string[];
   categoryValues: string[];
@@ -46,6 +52,8 @@ export const SidebarDatabaseControls: React.FC<SidebarDatabaseControlsProps> = (
   onChangeFilters,
   onResetFilters,
   hasFilters,
+  isSearchExpandingArchives,
+  archivedOrderingCount,
   uniqueDates,
   uniqueSeasons,
   categoryValues,
@@ -53,28 +61,28 @@ export const SidebarDatabaseControls: React.FC<SidebarDatabaseControlsProps> = (
   onExportCsv,
 }) => {
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-2">
       {/* Compact 2x2 3D Pastel KPI Tiles */}
       <div className="grid grid-cols-2 gap-1.5">
-        <div className="rounded-lg px-2.5 py-1.5 bg-gradient-to-br from-sky-50 to-blue-100/80 border border-sky-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_0_0_#bae6fd]">
-          <div className="text-[10px] font-medium text-sky-900/80 truncate">Total fiches</div>
+        <div className="rounded-lg px-2 py-1 bg-gradient-to-br from-sky-50 to-blue-100/80 border border-sky-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_0_0_#bae6fd]">
+          <div className="text-[10px] font-medium text-sky-900/80 truncate">Affichées</div>
           <div className="text-base font-bold text-slate-900 font-mono-tabular leading-tight">
             {stats.total}
           </div>
         </div>
-        <div className="rounded-lg px-2.5 py-1.5 bg-gradient-to-br from-indigo-50 to-violet-100/80 border border-indigo-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_0_0_#c7d2fe]">
+        <div className="rounded-lg px-2 py-1 bg-gradient-to-br from-indigo-50 to-violet-100/80 border border-indigo-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_0_0_#c7d2fe]">
           <div className="text-[10px] font-medium text-indigo-900/80 truncate">Costing fini</div>
           <div className="text-base font-bold text-indigo-900 font-mono-tabular leading-tight">
             {stats.costingDone}
           </div>
         </div>
-        <div className="rounded-lg px-2.5 py-1.5 bg-gradient-to-br from-emerald-50 to-teal-100/80 border border-emerald-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_0_0_#a7f3d0]">
+        <div className="rounded-lg px-2 py-1 bg-gradient-to-br from-emerald-50 to-teal-100/80 border border-emerald-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_0_0_#a7f3d0]">
           <div className="text-[10px] font-medium text-emerald-900/80 truncate">Ordering fini</div>
           <div className="text-base font-bold text-emerald-900 font-mono-tabular leading-tight">
             {stats.orderingDone}
           </div>
         </div>
-        <div className="rounded-lg px-2.5 py-1.5 bg-gradient-to-br from-amber-50 to-orange-100/80 border border-amber-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_0_0_#fde68a]">
+        <div className="rounded-lg px-2 py-1 bg-gradient-to-br from-amber-50 to-orange-100/80 border border-amber-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_0_0_#fde68a]">
           <div className="text-[10px] font-medium text-amber-900/80 truncate">CU moyen</div>
           <div className="text-base font-bold text-amber-950 font-mono-tabular leading-tight">
             {stats.avgCu.toFixed(2)}
@@ -82,8 +90,63 @@ export const SidebarDatabaseControls: React.FC<SidebarDatabaseControlsProps> = (
         </div>
       </div>
 
-      {/* Compact 3D Filter Stack */}
-      <div className="bg-white/90 border border-slate-300 rounded-xl p-2.5 space-y-2 surface-3d-sm">
+      {/* Period Scope: Cette semaine vs Archives (< cette semaine) */}
+      <div className="bg-white/90 border border-slate-300 rounded-xl p-2 space-y-1.5 surface-3d-sm">
+        <div className="grid grid-cols-3 gap-0.5 p-0.5 bg-amber-100/60 border border-amber-200 rounded-lg">
+          <button
+            type="button"
+            onClick={() => onChangeFilters({ periodScope: 'current_week' })}
+            className={`py-1 px-1 text-[10px] font-semibold rounded-md transition-all cursor-pointer whitespace-nowrap ${
+              filters.periodScope === 'current_week'
+                ? 'bg-white text-slate-900 shadow-[0_1px_0_0_#cbd5e1]'
+                : 'text-slate-700 hover:text-slate-900'
+            }`}
+          >
+            Semaine
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeFilters({ periodScope: 'archives' })}
+            className={`inline-flex items-center justify-center gap-0.5 py-1 px-1 text-[10px] font-semibold rounded-md transition-all cursor-pointer whitespace-nowrap ${
+              filters.periodScope === 'archives'
+                ? 'bg-white text-slate-900 shadow-[0_1px_0_0_#cbd5e1]'
+                : 'text-slate-700 hover:text-slate-900'
+            }`}
+          >
+            <Archive className="w-2.5 h-2.5 shrink-0" />
+            <span>Arch. ({archivedOrderingCount})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeFilters({ periodScope: 'all' })}
+            className={`py-1 px-1 text-[10px] font-semibold rounded-md transition-all cursor-pointer whitespace-nowrap ${
+              filters.periodScope === 'all'
+                ? 'bg-white text-slate-900 shadow-[0_1px_0_0_#cbd5e1]'
+                : 'text-slate-700 hover:text-slate-900'
+            }`}
+          >
+            Tout
+          </button>
+        </div>
+
+        {/* Search Input (Automatically includes Archives!) */}
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={filters.searchQuery}
+            onChange={(e) => onChangeFilters({ searchQuery: e.target.value })}
+            placeholder="Rechercher (inclut archives)..."
+            className="w-full pl-8 pr-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-slate-50/70 text-slate-900 focus:bg-white focus:outline-none focus:border-slate-900"
+          />
+        </div>
+
+        {isSearchExpandingArchives && (
+          <div className="text-[10px] font-medium text-indigo-800 bg-indigo-50 border border-indigo-200 rounded px-2 py-1 leading-tight">
+            Recherche élargie aux Orderings des semaines précédentes.
+          </div>
+        )}
+
         {/* Segmented Type Filter */}
         <div className="grid grid-cols-3 gap-0.5 p-0.5 bg-sky-100/70 border border-sky-200 rounded-lg">
           {(['ALL', 'Costing', 'Ordering'] as const).map((t) => (
@@ -102,44 +165,44 @@ export const SidebarDatabaseControls: React.FC<SidebarDatabaseControlsProps> = (
           ))}
         </div>
 
-        {/* Grouping Mode */}
-        <div className="grid grid-cols-2 gap-0.5 p-0.5 bg-violet-100/70 border border-violet-200 rounded-lg">
+        {/* Grouping Mode: Par semaine / Par jour / Plat */}
+        <div className="grid grid-cols-3 gap-0.5 p-0.5 bg-violet-100/70 border border-violet-200 rounded-lg">
           <button
             type="button"
-            onClick={() => onChangeFilters({ groupByDay: true })}
-            className={`inline-flex items-center justify-center gap-1 py-1 text-[11px] font-medium rounded-md transition-all cursor-pointer whitespace-nowrap ${
-              filters.groupByDay
+            onClick={() => onChangeFilters({ groupMode: 'week' })}
+            className={`inline-flex items-center justify-center gap-0.5 py-1 text-[10px] font-medium rounded-md transition-all cursor-pointer whitespace-nowrap ${
+              filters.groupMode === 'week'
                 ? 'bg-white text-slate-900 shadow-[0_1px_0_0_#cbd5e1]'
                 : 'text-slate-700 hover:text-slate-900'
             }`}
           >
-            <Layers className="w-3 h-3" />
-            Par jour
+            <CalendarRange className="w-2.5 h-2.5" />
+            Sem.
           </button>
           <button
             type="button"
-            onClick={() => onChangeFilters({ groupByDay: false })}
-            className={`inline-flex items-center justify-center gap-1 py-1 text-[11px] font-medium rounded-md transition-all cursor-pointer whitespace-nowrap ${
-              !filters.groupByDay
+            onClick={() => onChangeFilters({ groupMode: 'day' })}
+            className={`inline-flex items-center justify-center gap-0.5 py-1 text-[10px] font-medium rounded-md transition-all cursor-pointer whitespace-nowrap ${
+              filters.groupMode === 'day'
                 ? 'bg-white text-slate-900 shadow-[0_1px_0_0_#cbd5e1]'
                 : 'text-slate-700 hover:text-slate-900'
             }`}
           >
-            <List className="w-3 h-3" />
-            Tableau plat
+            <Layers className="w-2.5 h-2.5" />
+            Jour
           </button>
-        </div>
-
-        {/* Search Input */}
-        <div className="relative">
-          <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={filters.searchQuery}
-            onChange={(e) => onChangeFilters({ searchQuery: e.target.value })}
-            placeholder="Style, fabric, client..."
-            className="w-full pl-8 pr-2.5 py-1.5 text-[11px] border border-slate-300 rounded-lg bg-slate-50/70 text-slate-900 focus:bg-white focus:outline-none focus:border-slate-900"
-          />
+          <button
+            type="button"
+            onClick={() => onChangeFilters({ groupMode: 'flat' })}
+            className={`inline-flex items-center justify-center gap-0.5 py-1 text-[10px] font-medium rounded-md transition-all cursor-pointer whitespace-nowrap ${
+              filters.groupMode === 'flat'
+                ? 'bg-white text-slate-900 shadow-[0_1px_0_0_#cbd5e1]'
+                : 'text-slate-700 hover:text-slate-900'
+            }`}
+          >
+            <List className="w-2.5 h-2.5" />
+            Plat
+          </button>
         </div>
 
         {/* Date Filter */}
@@ -147,7 +210,7 @@ export const SidebarDatabaseControls: React.FC<SidebarDatabaseControlsProps> = (
           aria-label="Filtrer par jour"
           value={filters.selectedDate}
           onChange={(e) => onChangeFilters({ selectedDate: e.target.value })}
-          className="w-full px-2.5 py-1.5 text-[11px] border border-slate-300 rounded-lg bg-sky-50/50 text-slate-900 focus:bg-white focus:outline-none focus:border-slate-900"
+          className="w-full px-2 py-1 text-[11px] border border-slate-300 rounded-lg bg-sky-50/50 text-slate-900 focus:bg-white focus:outline-none focus:border-slate-900"
         >
           <option value="">Toutes les dates</option>
           {uniqueDates.map((d) => (
@@ -163,7 +226,7 @@ export const SidebarDatabaseControls: React.FC<SidebarDatabaseControlsProps> = (
             aria-label="Filtrer par saison"
             value={filters.seasonFilter}
             onChange={(e) => onChangeFilters({ seasonFilter: e.target.value })}
-            className="w-full px-2 py-1.5 text-[11px] border border-slate-300 rounded-lg bg-indigo-50/50 text-slate-900 focus:bg-white focus:outline-none focus:border-slate-900"
+            className="w-full px-2 py-1 text-[11px] border border-slate-300 rounded-lg bg-indigo-50/50 text-slate-900 focus:bg-white focus:outline-none focus:border-slate-900"
           >
             <option value="">Saison</option>
             {uniqueSeasons.map((s) => (
@@ -178,7 +241,7 @@ export const SidebarDatabaseControls: React.FC<SidebarDatabaseControlsProps> = (
             onChange={(e) =>
               onChangeFilters({ statusFilter: e.target.value as 'ALL' | EntryStatus })
             }
-            className="w-full px-2 py-1.5 text-[11px] border border-slate-300 rounded-lg bg-emerald-50/50 text-slate-900 focus:bg-white focus:outline-none focus:border-slate-900"
+            className="w-full px-2 py-1 text-[11px] border border-slate-300 rounded-lg bg-emerald-50/50 text-slate-900 focus:bg-white focus:outline-none focus:border-slate-900"
           >
             <option value="ALL">Statut</option>
             <option value="En cours">En cours</option>
@@ -197,7 +260,7 @@ export const SidebarDatabaseControls: React.FC<SidebarDatabaseControlsProps> = (
               categoryValue: '',
             })
           }
-          className="w-full px-2.5 py-1.5 text-[11px] border border-slate-300 rounded-lg bg-amber-50/50 text-slate-900 focus:bg-white focus:outline-none focus:border-slate-900"
+          className="w-full px-2 py-1 text-[11px] border border-slate-300 rounded-lg bg-amber-50/50 text-slate-900 focus:bg-white focus:outline-none focus:border-slate-900"
         >
           {FILTER_CATEGORIES.map((c) => (
             <option key={c.id} value={c.id}>
@@ -211,7 +274,7 @@ export const SidebarDatabaseControls: React.FC<SidebarDatabaseControlsProps> = (
             aria-label="Valeur de catégorie"
             value={filters.categoryValue}
             onChange={(e) => onChangeFilters({ categoryValue: e.target.value })}
-            className="w-full px-2.5 py-1.5 text-[11px] border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-slate-900"
+            className="w-full px-2 py-1 text-[11px] border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-slate-900"
           >
             <option value="">Tous ({categoryValues.length})</option>
             {categoryValues.map((v) => (
@@ -227,7 +290,7 @@ export const SidebarDatabaseControls: React.FC<SidebarDatabaseControlsProps> = (
           <button
             type="button"
             onClick={onExportCsv}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium text-slate-800 bg-emerald-50 border border-emerald-300 rounded-lg hover:bg-emerald-100 btn-3d-light cursor-pointer whitespace-nowrap"
+            className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-slate-800 bg-emerald-50 border border-emerald-300 rounded-lg hover:bg-emerald-100 btn-3d-light cursor-pointer whitespace-nowrap"
           >
             <Download className="w-3 h-3" />
             Exporter CSV
@@ -238,7 +301,7 @@ export const SidebarDatabaseControls: React.FC<SidebarDatabaseControlsProps> = (
               onClick={onResetFilters}
               title="Réinitialiser les filtres"
               aria-label="Réinitialiser les filtres"
-              className="inline-flex items-center justify-center px-2.5 py-1.5 text-[11px] font-medium text-rose-800 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 btn-3d-light cursor-pointer"
+              className="inline-flex items-center justify-center px-2.5 py-1 text-[11px] font-medium text-rose-800 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 btn-3d-light cursor-pointer"
             >
               <RotateCcw className="w-3 h-3" />
             </button>
