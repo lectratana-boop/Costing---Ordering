@@ -5,11 +5,28 @@
     --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+    --canvas-bg: linear-gradient(135deg, #f0f7ff 0%, #f8fafc 45%, #f3f0ff 100%);
+    --sidebar-bg: linear-gradient(180deg, #eff6ff 0%, #f5f3ff 55%, #ecfdf5 100%);
+    --surface-bevel: #cbd5e1;
+  }
+
+  [data-theme='ocean'] {
+    --canvas-bg: linear-gradient(135deg, #ecfeff 0%, #f0f9ff 50%, #ecfdf5 100%);
+    --sidebar-bg: linear-gradient(180deg, #e0f2fe 0%, #ecfeff 55%, #d1fae5 100%);
+    --surface-bevel: #bae6fd;
+  }
+
+  [data-theme='solar'] {
+    --canvas-bg: linear-gradient(135deg, #fffbeb 0%, #fff7ed 50%, #fdf2f8 100%);
+    --sidebar-bg: linear-gradient(180deg, #fef3c7 0%, #ffedd5 55%, #fce7f3 100%);
+    --surface-bevel: #fed7aa;
   }
 
   body {
     font-family: var(--font-sans);
-    background-color: #f8fafc;
+    background: var(--canvas-bg);
+    background-attachment: fixed;
     color: #0f172a;
   }
 
@@ -25,4 +42,61 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* 3D Tactile Surface & Button Elevation */
+.surface-3d {
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.9),
+    0 4px 0 0 var(--surface-bevel),
+    0 10px 22px -8px rgba(15, 23, 42, 0.12);
+}
+
+.surface-3d-sm {
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.85),
+    0 3px 0 0 var(--surface-bevel),
+    0 6px 14px -6px rgba(15, 23, 42, 0.1);
+}
+
+.btn-3d {
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.25),
+    0 3px 0 0 rgba(15, 23, 42, 0.35),
+    0 6px 12px -4px rgba(15, 23, 42, 0.2);
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 120ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn-3d:hover {
+  transform: translateY(-1px);
+}
+
+.btn-3d:active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.2),
+    0 1px 0 0 rgba(15, 23, 42, 0.35);
+}
+
+.btn-3d-light {
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.95),
+    0 2px 0 0 #cbd5e1,
+    0 4px 8px -3px rgba(15, 23, 42, 0.08);
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 120ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn-3d-light:hover {
+  transform: translateY(-1px);
+}
+
+.btn-3d-light:active {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.9),
+    0 1px 0 0 #cbd5e1;
+}
+
+.sidebar-3d-bg {
+  background: var(--sidebar-bg);
 }

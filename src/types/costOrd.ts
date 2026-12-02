@@ -11,6 +11,7 @@ export type SearchCategory =
   | 'salesManager';
 
 export type WorkspaceTab = 'database' | 'genealogy' | 'summary';
+export type DesignTheme = 'pastel' | 'ocean' | 'solar';
 
 export interface OrgNode {
   id: string;

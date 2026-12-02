@@ -38,6 +38,37 @@ const CATEGORY_OPTIONS: { id: SearchCategory; label: string }[] = [
   { id: 'salesManager', label: 'Sales Manager' },
 ];
 
+const EXEC_CARD_PALETTES = [
+  {
+    header: 'bg-gradient-to-r from-sky-100 via-blue-50 to-indigo-100 border-b border-sky-200 text-slate-900',
+    bevel: 'shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_0_0_#bae6fd,0_10px_20px_-8px_rgba(14,116,144,0.14)] border-sky-300',
+  },
+  {
+    header: 'bg-gradient-to-r from-emerald-100 via-teal-50 to-cyan-100 border-b border-emerald-200 text-slate-900',
+    bevel: 'shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_0_0_#a7f3d0,0_10px_20px_-8px_rgba(4,120,87,0.14)] border-emerald-300',
+  },
+  {
+    header: 'bg-gradient-to-r from-violet-100 via-purple-50 to-fuchsia-100 border-b border-violet-200 text-slate-900',
+    bevel: 'shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_0_0_#ddd6fe,0_10px_20px_-8px_rgba(109,40,217,0.14)] border-violet-300',
+  },
+  {
+    header: 'bg-gradient-to-r from-amber-100 via-orange-50 to-yellow-100 border-b border-amber-200 text-slate-900',
+    bevel: 'shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_0_0_#fde68a,0_10px_20px_-8px_rgba(180,83,9,0.14)] border-amber-300',
+  },
+  {
+    header: 'bg-gradient-to-r from-rose-100 via-pink-50 to-orange-100 border-b border-rose-200 text-slate-900',
+    bevel: 'shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_0_0_#fecdd3,0_10px_20px_-8px_rgba(190,18,60,0.12)] border-rose-300',
+  },
+];
+
+function getFactorySurfaceClass(factory: string): string {
+  const f = factory.toUpperCase();
+  if (f.includes('TANA')) return 'bg-sky-50/70 border-sky-200';
+  if (f.includes('ABE')) return 'bg-emerald-50/70 border-emerald-200';
+  if (f.includes('MRU')) return 'bg-amber-50/70 border-amber-200';
+  return 'bg-violet-50/70 border-violet-200';
+}
+
 interface ExecGroup {
   salesExecutive: string;
   salesManagers: string[];
@@ -172,7 +203,6 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
     }
 
     const matchingCustomers = new Set(filteredNodes.map((n) => normalizeText(n.customer)));
-    const matchingMerchs = new Set(filteredNodes.map((n) => normalizeText(n.merchandiser)));
 
     return entries.filter((e) => {
       if (category !== 'all' && sel) {
@@ -215,14 +245,14 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Unified Search & Category Panel */}
-      <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+      {/* Unified Search & Category 3D Panel */}
+      <section className="bg-white/95 border border-slate-300 rounded-xl p-5 space-y-4 surface-3d">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <h2 className="text-base font-semibold text-slate-900">
               Recherche Généalogique Unifiée
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-600 mt-0.5">
               Sélectionnez une catégorie (ex: Merchandiser, Customer, Factorie) ou saisissez un nom pour afficher toute la lignée.
             </p>
           </div>
@@ -231,7 +261,7 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
               <button
                 type="button"
                 onClick={handleReset}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-800 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 btn-3d-light cursor-pointer whitespace-nowrap"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Réinitialiser
@@ -240,7 +270,7 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
             <button
               type="button"
               onClick={onAddOrgNode}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-indigo-700 rounded-lg hover:bg-indigo-800 btn-3d cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
               Ajouter un rattachement
@@ -249,16 +279,16 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
         </div>
 
         {/* Category Segmented Tabs */}
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit max-w-full overflow-x-auto">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-sky-100/70 border border-sky-200 rounded-lg w-fit max-w-full overflow-x-auto">
           {CATEGORY_OPTIONS.map((opt) => (
             <button
               key={opt.id}
               type="button"
               onClick={() => handleCategoryChange(opt.id)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                 category === opt.id
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-slate-900 shadow-[0_2px_0_0_#cbd5e1]'
+                  : 'text-slate-700 hover:text-slate-900'
               }`}
             >
               {opt.label}
@@ -266,17 +296,17 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
           ))}
         </div>
 
-        {/* Dual Search Controls: Quick Dropdown + Live Input */}
+        {/* Dual Search Controls */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {category !== 'all' ? (
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 Choisir dans {CATEGORY_OPTIONS.find((c) => c.id === category)?.label}
               </label>
               <select
                 value={selectedValue}
                 onChange={(e) => setSelectedValue(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-sky-50/40 text-slate-900 focus:bg-white focus:outline-none focus:border-slate-900"
               >
                 <option value="">
                   — Tous ({categoryValues.length}) —
@@ -290,32 +320,32 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
             </div>
           ) : (
             <div className="flex items-end">
-              <div className="w-full px-3 py-2 text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg">
+              <div className="w-full px-3 py-2 text-xs text-slate-700 bg-indigo-50/70 border border-indigo-200 rounded-lg">
                 Astuce : choisissez une catégorie ci-dessus (ex. Merchandiser ou Customer) pour sélectionner directement un nom dans la liste.
               </div>
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">
+            <label className="block text-xs font-medium text-slate-700 mb-1">
               Recherche texte instantanée
             </label>
             <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Taper Nirilanto, Uniq Mens + Ladies, TANA, Zo..."
-                className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900"
+                className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg bg-slate-50/60 text-slate-900 focus:bg-white focus:outline-none focus:border-slate-900"
               />
             </div>
           </div>
         </div>
 
-        {/* Summary KPI line (no pills, clean typographic separators) */}
-        <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-slate-600">
-          <span className="font-medium text-slate-900 tabular-nums">
+        {/* Summary line */}
+        <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-slate-700">
+          <span className="font-semibold text-slate-900 tabular-nums">
             {filteredNodes.length} {filteredNodes.length > 1 ? 'lignées trouvées' : 'lignée trouvée'}
           </span>
           <span aria-hidden="true">·</span>
@@ -333,197 +363,205 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
         </div>
       </section>
 
-      {/* Genealogy Tree Display */}
+      {/* 3D Pastel Genealogy Cards */}
       {filteredNodes.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3">
-          <GitBranch className="w-8 h-8 text-slate-300 mx-auto" />
+        <div className="bg-white border border-slate-300 rounded-xl p-10 text-center space-y-3 surface-3d">
+          <GitBranch className="w-8 h-8 text-slate-400 mx-auto" />
           <p className="text-sm font-medium text-slate-900">
             Aucun résultat dans l’arbre généalogique
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-600">
             Modifiez votre critère de recherche ou ajoutez un nouveau rattachement.
           </p>
           <button
             type="button"
             onClick={handleReset}
-            className="px-4 py-2 text-xs font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+            className="px-4 py-2 text-xs font-medium text-white bg-indigo-700 rounded-lg hover:bg-indigo-800 btn-3d cursor-pointer"
           >
             Afficher tout l’arbre
           </button>
         </div>
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-          {treeData.map((exec) => (
-            <div
-              key={exec.salesExecutive}
-              className="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col"
-            >
-              {/* Sales Executive Header */}
-              <div className="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between gap-4">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <UserCheck className="w-4 h-4 text-slate-300 shrink-0" />
-                  <div className="min-w-0">
-                    <div className="text-[11px] text-slate-300">Sales Executive</div>
-                    <button
-                      type="button"
-                      onClick={() => handlePivotSelect('salesExecutive', exec.salesExecutive)}
-                      className="text-base font-semibold hover:underline text-left truncate cursor-pointer"
-                    >
-                      {exec.salesExecutive}
-                    </button>
-                  </div>
-                </div>
-                {exec.salesManagers.length > 0 && (
-                  <div className="text-right text-xs text-slate-300 shrink-0">
-                    <div>Sales Manager</div>
-                    <div className="font-medium text-white">
-                      {exec.salesManagers.join(', ')}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Managers -> Factories -> Merchandisers -> Customers */}
-              <div className="divide-y divide-slate-200">
-                {exec.managers.map((mgr) => (
-                  <div key={mgr.merchandisingManager} className="p-5 space-y-4">
-                    <div className="flex items-center gap-2 text-xs text-slate-600">
-                      <span className="text-slate-400">Merchandising Manager :</span>
+          {treeData.map((exec, execIdx) => {
+            const palette = EXEC_CARD_PALETTES[execIdx % EXEC_CARD_PALETTES.length];
+            return (
+              <div
+                key={exec.salesExecutive}
+                className={`bg-white border rounded-xl overflow-hidden flex flex-col ${palette.bevel}`}
+              >
+                {/* Sales Executive Light Pastel 3D Header */}
+                <div className={`px-5 py-3.5 flex items-center justify-between gap-4 ${palette.header}`}>
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <UserCheck className="w-4 h-4 text-slate-700 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-medium text-slate-600">Sales Executive</div>
                       <button
                         type="button"
-                        onClick={() =>
-                          handlePivotSelect('merchandisingManager', mgr.merchandisingManager)
-                        }
-                        className="font-semibold text-slate-900 hover:text-blue-700 hover:underline cursor-pointer"
+                        onClick={() => handlePivotSelect('salesExecutive', exec.salesExecutive)}
+                        className="text-base font-bold text-slate-900 hover:underline text-left truncate cursor-pointer"
                       >
-                        {mgr.merchandisingManager}
+                        {exec.salesExecutive}
                       </button>
                     </div>
+                  </div>
+                  {exec.salesManagers.length > 0 && (
+                    <div className="text-right text-xs text-slate-700 shrink-0">
+                      <div>Sales Manager</div>
+                      <div className="font-semibold text-slate-900">
+                        {exec.salesManagers.join(', ')}
+                      </div>
+                    </div>
+                  )}
+                </div>
 
-                    <div className="space-y-4 pl-3 border-l border-slate-200">
-                      {mgr.factories.map((fac) => (
-                        <div key={fac.factory} className="space-y-3">
-                          <div className="flex items-center gap-2">
-                            <Building2 className="w-3.5 h-3.5 text-slate-500" />
-                            <span className="text-xs text-slate-500">Factorie :</span>
-                            <button
-                              type="button"
-                              onClick={() => handlePivotSelect('factory', fac.factory)}
-                              className="text-xs font-semibold text-blue-800 hover:underline cursor-pointer"
-                            >
-                              {fac.factory}
-                            </button>
-                          </div>
+                {/* Managers -> Factories -> Merchandisers -> Customers */}
+                <div className="divide-y divide-slate-300">
+                  {exec.managers.map((mgr) => (
+                    <div key={mgr.merchandisingManager} className="p-5 space-y-4">
+                      <div className="flex items-center gap-2 text-xs text-slate-700 pb-2 border-b border-slate-200">
+                        <span className="text-slate-500">Merchandising Manager :</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handlePivotSelect('merchandisingManager', mgr.merchandisingManager)
+                          }
+                          className="font-bold text-slate-900 hover:text-indigo-700 hover:underline cursor-pointer"
+                        >
+                          {mgr.merchandisingManager}
+                        </button>
+                      </div>
 
-                          <div className="space-y-2.5 pl-4">
-                            {fac.merchandisers.map((merch) => (
-                              <div
-                                key={merch.merchandiser}
-                                className="bg-slate-50 border border-slate-200/80 rounded-lg p-3 space-y-2"
+                      <div className="space-y-3">
+                        {mgr.factories.map((fac) => (
+                          <div
+                            key={fac.factory}
+                            className={`rounded-xl border p-3.5 space-y-3 ${getFactorySurfaceClass(fac.factory)}`}
+                          >
+                            <div className="flex items-center gap-2">
+                              <Building2 className="w-3.5 h-3.5 text-slate-700" />
+                              <span className="text-xs text-slate-600">Factorie :</span>
+                              <button
+                                type="button"
+                                onClick={() => handlePivotSelect('factory', fac.factory)}
+                                className="text-xs font-bold text-slate-900 hover:underline cursor-pointer"
                               >
-                                <div className="flex items-center justify-between gap-2">
-                                  <div className="flex items-center gap-2 min-w-0">
-                                    <Users className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                                    <span className="text-xs text-slate-500">Merchandiser :</span>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        handlePivotSelect('merchandiser', merch.merchandiser)
-                                      }
-                                      className="text-sm font-semibold text-slate-900 hover:text-blue-700 hover:underline truncate cursor-pointer"
-                                    >
-                                      {merch.merchandiser}
-                                    </button>
-                                  </div>
-                                  <span className="text-xs text-slate-500 tabular-nums shrink-0">
-                                    {merch.nodes.length} client{merch.nodes.length > 1 ? 's' : ''}
-                                  </span>
-                                </div>
+                                {fac.factory}
+                              </button>
+                            </div>
 
-                                <div className="divide-y divide-slate-200/70 bg-white border border-slate-200 rounded-md">
-                                  {merch.nodes.map((node) => (
-                                    <div
-                                      key={node.id}
-                                      className="flex items-center justify-between gap-3 px-3 py-2 text-xs hover:bg-slate-50 transition-colors"
-                                    >
+                            <div className="space-y-2.5">
+                              {fac.merchandisers.map((merch) => (
+                                <div
+                                  key={merch.merchandiser}
+                                  className="bg-white border border-slate-300 rounded-lg overflow-hidden shadow-[0_2px_0_0_#cbd5e1]"
+                                >
+                                  <div className="px-3 py-2 bg-slate-100/85 border-b border-slate-300 flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2 min-w-0">
+                                      <Users className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                                      <span className="text-xs text-slate-500">Merchandiser :</span>
                                       <button
                                         type="button"
                                         onClick={() =>
-                                          handlePivotSelect('customer', node.customer)
+                                          handlePivotSelect('merchandiser', merch.merchandiser)
                                         }
-                                        className="font-medium text-slate-900 hover:text-blue-700 text-left flex items-center gap-1.5 min-w-0 cursor-pointer"
+                                        className="text-xs font-bold text-slate-900 hover:text-indigo-700 hover:underline truncate cursor-pointer"
                                       >
-                                        <ChevronRight className="w-3 h-3 text-slate-400 shrink-0" />
-                                        <span className="truncate">{node.customer}</span>
+                                        {merch.merchandiser}
                                       </button>
-
-                                      <div className="flex items-center gap-1.5 shrink-0">
-                                        <button
-                                          type="button"
-                                          onClick={() => onCreateEntryForLineage(node)}
-                                          className="px-2 py-1 text-[11px] font-medium text-blue-700 hover:bg-blue-50 rounded transition-colors cursor-pointer whitespace-nowrap"
-                                        >
-                                          + Cost/Ord
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => onEditOrgNode(node)}
-                                          aria-label={`Modifier ${node.customer}`}
-                                          className="p-1 text-slate-400 hover:text-slate-900 rounded transition-colors cursor-pointer"
-                                        >
-                                          <Edit2 className="w-3.5 h-3.5" />
-                                        </button>
-                                        {confirmDeleteId === node.id ? (
-                                          <button
-                                            type="button"
-                                            onClick={() => {
-                                              onDeleteOrgNode(node);
-                                              setConfirmDeleteId(null);
-                                            }}
-                                            className="px-2 py-0.5 text-[11px] font-medium text-white bg-red-600 rounded hover:bg-red-700 cursor-pointer"
-                                          >
-                                            Confirmer
-                                          </button>
-                                        ) : (
-                                          <button
-                                            type="button"
-                                            onClick={() => setConfirmDeleteId(node.id)}
-                                            aria-label={`Supprimer ${node.customer}`}
-                                            className="p-1 text-slate-400 hover:text-red-600 rounded transition-colors cursor-pointer"
-                                          >
-                                            <Trash2 className="w-3.5 h-3.5" />
-                                          </button>
-                                        )}
-                                      </div>
                                     </div>
-                                  ))}
+                                    <span className="text-[11px] font-medium text-slate-600 tabular-nums shrink-0">
+                                      {merch.nodes.length} client{merch.nodes.length > 1 ? 's' : ''}
+                                    </span>
+                                  </div>
+
+                                  <div className="divide-y divide-slate-300">
+                                    {merch.nodes.map((node, nodeIdx) => (
+                                      <div
+                                        key={node.id}
+                                        className={`flex items-center justify-between gap-3 px-3 py-2 text-xs transition-colors ${
+                                          nodeIdx % 2 === 0 ? 'bg-white' : 'bg-sky-50/40'
+                                        } hover:bg-indigo-50/70`}
+                                      >
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handlePivotSelect('customer', node.customer)
+                                          }
+                                          className="font-medium text-slate-900 hover:text-indigo-700 text-left flex items-center gap-1.5 min-w-0 cursor-pointer"
+                                        >
+                                          <ChevronRight className="w-3 h-3 text-slate-400 shrink-0" />
+                                          <span className="truncate">{node.customer}</span>
+                                        </button>
+
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                          <button
+                                            type="button"
+                                            onClick={() => onCreateEntryForLineage(node)}
+                                            className="px-2 py-1 text-[11px] font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded transition-colors cursor-pointer whitespace-nowrap"
+                                          >
+                                            + Cost/Ord
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => onEditOrgNode(node)}
+                                            aria-label={`Modifier ${node.customer}`}
+                                            className="p-1 text-slate-500 hover:text-slate-900 rounded transition-colors cursor-pointer"
+                                          >
+                                            <Edit2 className="w-3.5 h-3.5" />
+                                          </button>
+                                          {confirmDeleteId === node.id ? (
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                onDeleteOrgNode(node);
+                                                setConfirmDeleteId(null);
+                                              }}
+                                              className="px-2 py-0.5 text-[11px] font-medium text-white bg-red-600 rounded hover:bg-red-700 cursor-pointer"
+                                            >
+                                              Confirmer
+                                            </button>
+                                          ) : (
+                                            <button
+                                              type="button"
+                                              onClick={() => setConfirmDeleteId(node.id)}
+                                              aria-label={`Supprimer ${node.customer}`}
+                                              className="p-1 text-slate-500 hover:text-red-700 rounded transition-colors cursor-pointer"
+                                            >
+                                              <Trash2 className="w-3.5 h-3.5" />
+                                            </button>
+                                          )}
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
                                 </div>
-                              </div>
-                            ))}
+                              ))}
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
-      {/* Flat Lineage Recap Table + Linked Costings/Orderings */}
-      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      {/* Flat Lineage Recap Table with Full Visible Lines */}
+      <section className="bg-white border border-slate-300 rounded-xl overflow-hidden surface-3d">
+        <div className="px-5 py-4 border-b border-slate-300 bg-gradient-to-r from-sky-100/70 via-indigo-50/70 to-emerald-100/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-semibold text-slate-900">
               Tableau Récapitulatif de la Sélection
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-600">
               Correspondance directe entre Sales Manager, Sales Executive, Merchandising Manager, Factorie, Merchandiser et Customer.
             </p>
           </div>
-          <span className="text-xs font-mono-tabular text-slate-500">
+          <span className="text-xs font-mono-tabular font-medium text-slate-700">
             {filteredNodes.length} ligne{filteredNodes.length > 1 ? 's' : ''}
           </span>
         </div>
@@ -531,40 +569,47 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-medium">
-                <th className="py-2.5 px-4 whitespace-nowrap">Sales Manager</th>
-                <th className="py-2.5 px-4 whitespace-nowrap">Sales Executive</th>
-                <th className="py-2.5 px-4 whitespace-nowrap">Merch. Manager</th>
-                <th className="py-2.5 px-4 whitespace-nowrap">Factorie</th>
-                <th className="py-2.5 px-4 whitespace-nowrap">Merchandiser</th>
-                <th className="py-2.5 px-4 whitespace-nowrap">Customer</th>
+              <tr className="border-b-2 border-slate-300 bg-slate-100 text-slate-700 font-semibold">
+                <th className="py-2.5 px-4 whitespace-nowrap border-r border-slate-200">Sales Manager</th>
+                <th className="py-2.5 px-4 whitespace-nowrap border-r border-slate-200">Sales Executive</th>
+                <th className="py-2.5 px-4 whitespace-nowrap border-r border-slate-200">Merch. Manager</th>
+                <th className="py-2.5 px-4 whitespace-nowrap border-r border-slate-200">Factorie</th>
+                <th className="py-2.5 px-4 whitespace-nowrap border-r border-slate-200">Merchandiser</th>
+                <th className="py-2.5 px-4 whitespace-nowrap border-r border-slate-200">Customer</th>
                 <th className="py-2.5 px-4 text-right whitespace-nowrap">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200">
-              {filteredNodes.map((node) => (
-                <tr key={node.id} className="hover:bg-slate-50 transition-colors">
-                  <td className="py-2.5 px-4 text-slate-500">
+            <tbody>
+              {filteredNodes.map((node, idx) => (
+                <tr
+                  key={node.id}
+                  className={`border-b border-slate-300 transition-colors hover:bg-indigo-50/70 ${
+                    idx % 2 === 0 ? 'bg-white' : 'bg-sky-50/35'
+                  }`}
+                >
+                  <td className="py-2.5 px-4 text-slate-600 border-r border-slate-200">
                     {node.salesManager || '—'}
                   </td>
-                  <td className="py-2.5 px-4 font-medium text-slate-900">
+                  <td className="py-2.5 px-4 font-semibold text-slate-900 border-r border-slate-200">
                     {node.salesExecutive}
                   </td>
-                  <td className="py-2.5 px-4 text-slate-700">
+                  <td className="py-2.5 px-4 text-slate-800 border-r border-slate-200">
                     {node.merchandisingManager}
                   </td>
-                  <td className="py-2.5 px-4 font-mono-tabular font-medium text-blue-800">
+                  <td className="py-2.5 px-4 font-mono-tabular font-semibold text-sky-900 bg-sky-50/50 border-r border-slate-200">
                     {node.factory}
                   </td>
-                  <td className="py-2.5 px-4 text-slate-800">{node.merchandiser}</td>
-                  <td className="py-2.5 px-4 font-medium text-slate-900">
+                  <td className="py-2.5 px-4 text-slate-900 border-r border-slate-200">
+                    {node.merchandiser}
+                  </td>
+                  <td className="py-2.5 px-4 font-semibold text-slate-900 border-r border-slate-200">
                     {node.customer}
                   </td>
                   <td className="py-2.5 px-4 text-right">
                     <button
                       type="button"
                       onClick={() => onCreateEntryForLineage(node)}
-                      className="text-blue-700 hover:underline font-medium cursor-pointer whitespace-nowrap"
+                      className="text-indigo-700 hover:underline font-semibold cursor-pointer whitespace-nowrap"
                     >
                       + Saisir Cost/Ord
                     </button>
@@ -577,57 +622,66 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
       </section>
 
       {/* Related Costing & Ordering Entries */}
-      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+      <section className="bg-white border border-slate-300 rounded-xl overflow-hidden surface-3d">
+        <div className="px-5 py-4 border-b border-slate-300 bg-gradient-to-r from-emerald-100/70 via-teal-50/60 to-sky-100/70 flex items-center justify-between">
           <div>
             <h3 className="text-sm font-semibold text-slate-900">
               Costings & Orderings associés ({relatedEntries.length})
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-600">
               Fiches quotidiennes reliées aux clients ou équipes affichés ci-dessus.
             </p>
           </div>
         </div>
         {relatedEntries.length === 0 ? (
-          <div className="p-6 text-center text-xs text-slate-500">
+          <div className="p-6 text-center text-xs text-slate-600">
             Aucune fiche Costing ou Ordering enregistrée pour cette sélection pour le moment.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-medium">
-                  <th className="py-2.5 px-4">Date</th>
-                  <th className="py-2.5 px-4">Saison</th>
-                  <th className="py-2.5 px-4">Customer</th>
-                  <th className="py-2.5 px-4">Style</th>
-                  <th className="py-2.5 px-4">Type</th>
-                  <th className="py-2.5 px-4 text-right">CU</th>
-                  <th className="py-2.5 px-4">Type Fabric</th>
+                <tr className="border-b-2 border-slate-300 bg-slate-100 text-slate-700 font-semibold">
+                  <th className="py-2.5 px-4 border-r border-slate-200">Date</th>
+                  <th className="py-2.5 px-4 border-r border-slate-200">Saison</th>
+                  <th className="py-2.5 px-4 border-r border-slate-200">Customer</th>
+                  <th className="py-2.5 px-4 border-r border-slate-200">Style</th>
+                  <th className="py-2.5 px-4 border-r border-slate-200">Type</th>
+                  <th className="py-2.5 px-4 text-right border-r border-slate-200">CU</th>
+                  <th className="py-2.5 px-4 border-r border-slate-200">Type Fabric</th>
                   <th className="py-2.5 px-4 text-right">Ouvrir</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
-                {relatedEntries.map((entry) => (
-                  <tr key={entry.id} className="hover:bg-slate-50 transition-colors">
-                    <td className="py-2.5 px-4 font-mono-tabular text-slate-700 whitespace-nowrap">
+              <tbody>
+                {relatedEntries.map((entry, idx) => (
+                  <tr
+                    key={entry.id}
+                    className={`border-b border-slate-300 transition-colors hover:bg-indigo-50/70 ${
+                      idx % 2 === 0 ? 'bg-white' : 'bg-emerald-50/30'
+                    }`}
+                  >
+                    <td className="py-2.5 px-4 font-mono-tabular text-slate-800 whitespace-nowrap border-r border-slate-200">
                       {formatShortDate(entry.date)}
                     </td>
-                    <td className="py-2.5 px-4 text-slate-700">{entry.season}</td>
-                    <td className="py-2.5 px-4 font-medium text-slate-900">{entry.customer}</td>
-                    <td className="py-2.5 px-4 text-slate-800">{entry.style}</td>
-                    <td className="py-2.5 px-4 font-medium text-slate-800">
+                    <td className="py-2.5 px-4 text-slate-800 border-r border-slate-200">{entry.season}</td>
+                    <td className="py-2.5 px-4 font-semibold text-slate-900 border-r border-slate-200">
+                      {entry.customer}
+                    </td>
+                    <td className="py-2.5 px-4 text-slate-900 border-r border-slate-200">{entry.style}</td>
+                    <td className="py-2.5 px-4 font-semibold text-slate-800 border-r border-slate-200">
                       {entry.entryType} · {entry.status}
                     </td>
-                    <td className="py-2.5 px-4 text-right font-mono-tabular text-slate-900">
+                    <td className="py-2.5 px-4 text-right font-mono-tabular font-semibold text-slate-900 border-r border-slate-200">
                       {entry.cu.toFixed(2)}
                     </td>
-                    <td className="py-2.5 px-4 text-slate-600">{entry.fabricType || '—'}</td>
+                    <td className="py-2.5 px-4 text-slate-700 border-r border-slate-200">
+                      {entry.fabricType || '—'}
+                    </td>
                     <td className="py-2.5 px-4 text-right">
                       <button
                         type="button"
                         onClick={() => onOpenEntry(entry)}
-                        className="text-blue-700 hover:underline font-medium cursor-pointer"
+                        className="text-indigo-700 hover:underline font-semibold cursor-pointer"
                       >
                         Modifier
                       </button>
