@@ -479,7 +479,7 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
                                     {merch.nodes.map((node, nodeIdx) => (
                                       <div
                                         key={node.id}
-                                        className={`flex items-center justify-between gap-3 px-3 py-2 text-xs transition-colors ${
+                                        className={`flex items-center justify-between gap-2 px-2.5 py-1 text-[11px] transition-colors ${
                                           nodeIdx % 2 === 0 ? 'bg-white' : 'bg-sky-50/40'
                                         } hover:bg-indigo-50/70`}
                                       >

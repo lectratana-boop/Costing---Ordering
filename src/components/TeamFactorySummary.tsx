@@ -163,22 +163,22 @@ export const TeamFactorySummary: React.FC<TeamFactorySummaryProps> = ({
                     idx % 2 === 0 ? 'bg-white' : 'bg-sky-50/40'
                   }`}
                 >
-                  <td className="py-3 px-4 font-bold text-sky-900 font-mono-tabular bg-sky-50/50 border-r border-slate-200">
+                  <td className="py-1.5 px-3 font-bold text-sky-900 font-mono-tabular bg-sky-50/50 border-r border-slate-200">
                     {row.factory}
                   </td>
-                  <td className="py-3 px-4 text-slate-800 border-r border-slate-200">
+                  <td className="py-1.5 px-3 text-slate-800 border-r border-slate-200">
                     {Array.from(row.executives).join(', ') || '—'}
                   </td>
-                  <td className="py-3 px-4 text-right font-mono-tabular text-slate-900 border-r border-slate-200">
+                  <td className="py-1.5 px-3 text-right font-mono-tabular text-slate-900 border-r border-slate-200">
                     {row.merchandisers.size}
                   </td>
-                  <td className="py-3 px-4 text-right font-mono-tabular text-slate-900 border-r border-slate-200">
+                  <td className="py-1.5 px-3 text-right font-mono-tabular text-slate-900 border-r border-slate-200">
                     {row.customers.size}
                   </td>
-                  <td className="py-3 px-4 text-right font-mono-tabular font-semibold text-indigo-900 bg-indigo-50/40 border-r border-slate-200">
+                  <td className="py-1.5 px-3 text-right font-mono-tabular font-semibold text-indigo-900 bg-indigo-50/40 border-r border-slate-200">
                     {row.costings}
                   </td>
-                  <td className="py-3 px-4 text-right font-mono-tabular font-semibold text-emerald-900 bg-emerald-50/40">
+                  <td className="py-1.5 px-3 text-right font-mono-tabular font-semibold text-emerald-900 bg-emerald-50/40">
                     {row.orderings}
                   </td>
                 </tr>

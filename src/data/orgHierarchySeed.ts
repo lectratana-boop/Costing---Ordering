@@ -184,3 +184,11 @@ export function formatShortDate(isoDate: string): string {
   const monthLabel = months[(m - 1 + 12) % 12] || '';
   return `${d} ${monthLabel} ${y}`;
 }
+
+export function formatCompactDate(isoDate: string): string {
+  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate;
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const months = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc'];
+  const monthLabel = months[(m - 1 + 12) % 12] || '';
+  return `${d} ${monthLabel} ${String(y).slice(-2)}`;
+}

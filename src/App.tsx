@@ -45,8 +45,13 @@ import {
 import {
   buildSeedCostOrdEntries,
   buildSeedOrgNodes,
+  normalizeText,
 } from './data/orgHierarchySeed';
 import { DailyDatabaseView } from './components/DailyDatabaseView';
+import {
+  DatabaseFiltersState,
+  SidebarDatabaseControls,
+} from './components/SidebarDatabaseControls';
 import { GenealogyExplorer } from './components/GenealogyExplorer';
 import { TeamFactorySummary } from './components/TeamFactorySummary';
 import { EntryFormModal } from './components/EntryFormModal';
@@ -111,12 +116,188 @@ export default function App() {
   const [orgModalOpen, setOrgModalOpen] = useState(false);
   const [editingOrgNode, setEditingOrgNode] = useState<OrgNode | null>(null);
 
+  const [dbFilters, setDbFilters] = useState<DatabaseFiltersState>({
+    searchQuery: '',
+    selectedDate: '',
+    typeFilter: 'ALL',
+    statusFilter: 'ALL',
+    seasonFilter: '',
+    category: 'all',
+    categoryValue: '',
+    groupByDay: true,
+  });
+
   const isAdmin = Boolean(
     user && user.email === ADMIN_EMAIL && user.emailVerified
   );
 
   const entries = user ? cloudEntries : localEntries;
   const orgNodes = user ? cloudOrgNodes : localOrgNodes;
+
+  const uniqueDates = useMemo(() => {
+    return Array.from(new Set(entries.map((e) => e.date).filter(Boolean))).sort((a, b) =>
+      b.localeCompare(a)
+    );
+  }, [entries]);
+
+  const uniqueSeasons = useMemo(() => {
+    return Array.from(new Set(entries.map((e) => e.season).filter(Boolean))).sort((a, b) =>
+      a.localeCompare(b, 'fr')
+    );
+  }, [entries]);
+
+  const categoryValues = useMemo(() => {
+    const cat = dbFilters.category;
+    if (cat === 'all') return [];
+    const set = new Set<string>();
+    orgNodes.forEach((n) => {
+      if (n[cat]) set.add(n[cat]);
+    });
+    entries.forEach((e) => {
+      const val = e[cat];
+      if (val) set.add(val);
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'fr'));
+  }, [dbFilters.category, orgNodes, entries]);
+
+  const filteredEntries = useMemo(() => {
+    const q = normalizeText(dbFilters.searchQuery);
+    const catVal = normalizeText(dbFilters.categoryValue);
+
+    return entries
+      .filter((entry) => {
+        if (dbFilters.selectedDate && entry.date !== dbFilters.selectedDate) return false;
+        if (dbFilters.typeFilter !== 'ALL' && entry.entryType !== dbFilters.typeFilter) return false;
+        if (dbFilters.statusFilter !== 'ALL' && entry.status !== dbFilters.statusFilter) return false;
+        if (dbFilters.seasonFilter && entry.season !== dbFilters.seasonFilter) return false;
+
+        if (dbFilters.category !== 'all' && catVal) {
+          if (normalizeText(entry[dbFilters.category] || '') !== catVal) return false;
+        }
+
+        if (!q) return true;
+        return (
+          normalizeText(entry.customer).includes(q) ||
+          normalizeText(entry.style).includes(q) ||
+          normalizeText(entry.color).includes(q) ||
+          normalizeText(entry.fabricType).includes(q) ||
+          normalizeText(entry.season).includes(q) ||
+          normalizeText(entry.salesExecutive).includes(q) ||
+          normalizeText(entry.merchandisingManager).includes(q) ||
+          normalizeText(entry.merchandiser).includes(q) ||
+          normalizeText(entry.factory).includes(q) ||
+          normalizeText(entry.notes).includes(q)
+        );
+      })
+      .sort((a, b) => {
+        const d = b.date.localeCompare(a.date);
+        if (d !== 0) return d;
+        return a.customer.localeCompare(b.customer, 'fr');
+      });
+  }, [entries, dbFilters]);
+
+  const groupedByDate = useMemo<[string, CostOrdEntry[]][]>(() => {
+    const map = new Map<string, CostOrdEntry[]>();
+    filteredEntries.forEach((e) => {
+      const list = map.get(e.date) || [];
+      list.push(e);
+      map.set(e.date, list);
+    });
+    return Array.from(map.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+  }, [filteredEntries]);
+
+  const dbStats = useMemo(() => {
+    const total = filteredEntries.length;
+    const costingDone = filteredEntries.filter(
+      (e) => e.entryType === 'Costing' && (e.status === 'Terminé' || e.status === 'Validé')
+    ).length;
+    const orderingDone = filteredEntries.filter(
+      (e) => e.entryType === 'Ordering' && (e.status === 'Terminé' || e.status === 'Validé')
+    ).length;
+    const avgCu =
+      total > 0
+        ? filteredEntries.reduce((acc, item) => acc + (Number(item.cu) || 0), 0) / total
+        : 0;
+    return { total, costingDone, orderingDone, avgCu };
+  }, [filteredEntries]);
+
+  const hasDbFilters =
+    Boolean(dbFilters.searchQuery) ||
+    Boolean(dbFilters.selectedDate) ||
+    dbFilters.typeFilter !== 'ALL' ||
+    dbFilters.statusFilter !== 'ALL' ||
+    Boolean(dbFilters.seasonFilter) ||
+    dbFilters.category !== 'all';
+
+  const handleResetDbFilters = () => {
+    setDbFilters((prev) => ({
+      ...prev,
+      searchQuery: '',
+      selectedDate: '',
+      typeFilter: 'ALL',
+      statusFilter: 'ALL',
+      seasonFilter: '',
+      category: 'all',
+      categoryValue: '',
+    }));
+  };
+
+  const handleExportCsv = () => {
+    const headers = [
+      'Date',
+      'Saison',
+      'Customer',
+      'Style',
+      'Couleur',
+      'Costing / Ordering',
+      'Statut',
+      'CU',
+      'Type Fabric',
+      'Lien URL',
+      'Sales Executive',
+      'Merchandising Manager',
+      'Factorie',
+      'Merchandiser',
+      'Sales Manager',
+      'Notes',
+    ];
+    const escapeCell = (v: string | number) => {
+      const s = String(v ?? '');
+      if (s.includes('"') || s.includes(';') || s.includes('\n')) {
+        return `"${s.replace(/"/g, '""')}"`;
+      }
+      return s;
+    };
+    const rows = filteredEntries.map((e) =>
+      [
+        e.date,
+        e.season,
+        e.customer,
+        e.style,
+        e.color,
+        e.entryType,
+        e.status,
+        e.cu,
+        e.fabricType,
+        e.url,
+        e.salesExecutive,
+        e.merchandisingManager,
+        e.factory,
+        e.merchandiser,
+        e.salesManager,
+        e.notes,
+      ]
+        .map(escapeCell)
+        .join(';')
+    );
+    const csvContent = '\uFEFF' + [headers.join(';'), ...rows].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `cost-ord-${dbFilters.selectedDate || 'export'}.csv`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  };
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -563,58 +744,78 @@ export default function App() {
         />
       )}
 
-      {/* Left Sidebar Navigation (240px, 3D Pastel Light) */}
+      {/* Left Sidebar Navigation + Embedded Controls (264px, 3D Pastel Light) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-60 sidebar-3d-bg border-r border-slate-300 shadow-[4px_0_18px_-8px_rgba(15,23,42,0.12)] flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-[264px] shrink-0 sidebar-3d-bg border-r border-slate-300 shadow-[4px_0_18px_-8px_rgba(15,23,42,0.12)] flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="h-14 px-5 border-b border-slate-300/80 bg-white/60 backdrop-blur-xs flex items-center justify-between">
-          <span className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap">
+        <div className="h-12 px-4 border-b border-slate-300/80 bg-white/60 backdrop-blur-xs flex items-center justify-between shrink-0">
+          <span className="font-display text-base font-bold tracking-tight text-slate-900 whitespace-nowrap">
             Cost - Ord
           </span>
           <button
             type="button"
             onClick={() => setMobileMenuOpen(false)}
             aria-label="Fermer le menu"
-            className="p-1.5 text-slate-600 hover:text-slate-900 lg:hidden cursor-pointer"
+            className="p-1 text-slate-600 hover:text-slate-900 lg:hidden cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <nav className="flex-1 p-3.5 space-y-2.5">
-          {navItems.map((item) => {
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  setActiveTab(item.id);
-                  setMobileMenuOpen(false);
-                }}
-                className={`w-full flex items-center gap-3 px-3.5 py-2.5 text-sm font-medium rounded-xl cursor-pointer whitespace-nowrap ${
-                  active
-                    ? item.activeClass
-                    : 'bg-white/85 text-slate-700 border border-slate-300 hover:text-slate-900 hover:bg-white btn-3d-light'
-                }`}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
+        <div className="flex-1 overflow-y-auto p-3 space-y-3">
+          {/* Navigation */}
+          <nav className="space-y-1.5">
+            {navItems.map((item) => {
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(item.id);
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-2.5 px-3 py-1.5 text-xs font-medium rounded-lg cursor-pointer whitespace-nowrap ${
+                    active
+                      ? item.activeClass
+                      : 'bg-white/85 text-slate-700 border border-slate-300 hover:text-slate-900 hover:bg-white btn-3d-light'
+                  }`}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
 
-        {/* Light 3D Palette Switcher */}
-        <div className="px-3.5 pb-3">
-          <div className="bg-white/85 border border-slate-300 rounded-xl p-3 space-y-2 surface-3d-sm">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-              <Palette className="w-3.5 h-3.5 text-indigo-700" />
+          {/* KPIs + Filters + CSV Export moved to Left Sidebar */}
+          {activeTab === 'database' && (
+            <SidebarDatabaseControls
+              filters={dbFilters}
+              onChangeFilters={(next) =>
+                setDbFilters((prev) => ({ ...prev, ...next }))
+              }
+              onResetFilters={handleResetDbFilters}
+              hasFilters={hasDbFilters}
+              uniqueDates={uniqueDates}
+              uniqueSeasons={uniqueSeasons}
+              categoryValues={categoryValues}
+              stats={dbStats}
+              onExportCsv={handleExportCsv}
+            />
+          )}
+        </div>
+
+        {/* Light 3D Palette Switcher + Auth Compact Footer */}
+        <div className="p-3 border-t border-slate-300/80 bg-white/55 space-y-2 shrink-0">
+          <div className="bg-white/90 border border-slate-300 rounded-lg p-2 space-y-1.5 surface-3d-sm">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-800">
+              <Palette className="w-3 h-3 text-indigo-700" />
               <span>Couleur 3D claire</span>
             </div>
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-3 gap-1">
               {(
                 [
                   { id: 'pastel', label: 'Pastel', swatch: 'bg-gradient-to-br from-sky-200 to-violet-200' },
@@ -628,57 +829,50 @@ export default function App() {
                     key={themeOpt.id}
                     type="button"
                     onClick={() => setDesignTheme(themeOpt.id)}
-                    className={`flex flex-col items-center gap-1 py-1.5 px-1 rounded-lg text-[11px] font-medium border transition-all cursor-pointer ${
+                    className={`flex items-center justify-center gap-1 py-1 px-1 rounded text-[10px] font-medium border transition-all cursor-pointer ${
                       selected
-                        ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                        ? 'bg-slate-900 text-white border-slate-900'
                         : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-white'
                     }`}
                   >
-                    <span className={`w-4 h-2.5 rounded-sm border border-black/10 ${themeOpt.swatch}`} />
+                    <span className={`w-2.5 h-2.5 rounded-xs border border-black/10 ${themeOpt.swatch}`} />
                     <span>{themeOpt.label}</span>
                   </button>
                 );
               })}
             </div>
           </div>
-        </div>
 
-        {/* Auth & Cloud Sync Panel in Sidebar Footer */}
-        <div className="p-3.5 border-t border-slate-300/80 bg-white/50 space-y-3">
           {user ? (
-            <div className="bg-white border border-slate-300 rounded-xl p-3 space-y-2.5 surface-3d-sm">
-              <div className="flex items-center gap-2 text-xs text-slate-700">
-                <Cloud className="w-4 h-4 text-emerald-600 shrink-0" />
-                <div className="min-w-0">
-                  <div className="font-semibold text-slate-900 truncate">
-                    {user.displayName || 'Connecté'}
-                  </div>
-                  <div className="text-[11px] text-slate-500 truncate">
-                    {user.email}
-                  </div>
-                </div>
+            <div className="bg-white border border-slate-300 rounded-lg p-2 flex items-center justify-between gap-2 surface-3d-sm">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Cloud className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span className="text-[11px] font-medium text-slate-900 truncate">
+                  {user.displayName || user.email}
+                </span>
               </div>
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-slate-800 bg-slate-50 border border-slate-300 rounded-lg hover:bg-white btn-3d-light cursor-pointer whitespace-nowrap"
+                title="Déconnexion"
+                aria-label="Déconnexion"
+                className="p-1.5 text-slate-700 bg-slate-50 border border-slate-300 rounded hover:bg-white cursor-pointer shrink-0"
               >
-                <LogOut className="w-3.5 h-3.5" />
-                Déconnexion
+                <LogOut className="w-3 h-3" />
               </button>
             </div>
           ) : (
-            <div className="bg-white border border-slate-300 rounded-xl p-3 space-y-2 surface-3d-sm">
-              <p className="text-[11px] text-slate-600 leading-relaxed">
-                Connectez-vous avec Google pour sauvegarder vos fiches dans le cloud.
-              </p>
+            <div className="bg-white border border-slate-300 rounded-lg p-2 space-y-1.5 surface-3d-sm">
+              <div className="text-[10px] text-slate-600 leading-snug">
+                Aperçu local (62 lignées). Connectez-vous pour synchroniser :
+              </div>
               <button
                 type="button"
                 onClick={handleSignIn}
-                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 btn-3d cursor-pointer whitespace-nowrap"
+                className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium text-white bg-blue-700 rounded-md hover:bg-blue-800 btn-3d cursor-pointer whitespace-nowrap"
               >
-                <LogIn className="w-3.5 h-3.5" />
-                Connexion Google
+                <LogIn className="w-3 h-3" />
+                Synchroniser Google
               </button>
             </div>
           )}
@@ -687,33 +881,33 @@ export default function App() {
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Header Bar */}
-        <header className="h-14 bg-white/90 backdrop-blur-xs border-b border-slate-300 px-4 lg:px-6 flex items-center justify-between gap-4 sticky top-0 z-30 shadow-[0_3px_10px_-6px_rgba(15,23,42,0.1)]">
+        {/* Compact Top Header Bar */}
+        <header className="h-12 bg-white/90 backdrop-blur-xs border-b border-slate-300 px-3 lg:px-5 flex items-center justify-between gap-4 sticky top-0 z-30 shadow-[0_3px_10px_-6px_rgba(15,23,42,0.1)]">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Ouvrir le menu"
-              className="p-2 -ml-2 text-slate-600 hover:text-slate-900 lg:hidden cursor-pointer"
+              className="p-1.5 -ml-1 text-slate-600 hover:text-slate-900 lg:hidden cursor-pointer"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <div className="flex items-center gap-2 text-sm min-w-0">
+            <div className="flex items-center gap-2 text-xs min-w-0">
               <span className="text-slate-500 hidden sm:inline whitespace-nowrap">
                 Cost - Ord
               </span>
               <span className="text-slate-300 hidden sm:inline">/</span>
-              <h1 className="font-semibold text-slate-900 truncate">
+              <h1 className="font-semibold text-slate-900 truncate text-sm">
                 {activeBreadcrumb}
               </h1>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => openNewEntryModal()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-indigo-700 rounded-lg hover:bg-indigo-800 btn-3d cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-indigo-700 rounded-lg hover:bg-indigo-800 btn-3d cursor-pointer whitespace-nowrap shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
               Nouvelle entrée
@@ -721,9 +915,9 @@ export default function App() {
           </div>
         </header>
 
-        {/* Auth Error or Cloud Prompt Banner */}
+        {/* Auth Error Notice (if any) */}
         {authError && (
-          <div className="mx-4 lg:mx-6 mt-4 p-3 bg-red-50 border border-red-300 rounded-xl text-xs text-red-700 flex items-center justify-between surface-3d-sm">
+          <div className="mx-3 lg:mx-5 mt-3 p-2.5 bg-red-50 border border-red-300 rounded-lg text-xs text-red-700 flex items-center justify-between surface-3d-sm">
             <span>{authError}</span>
             <button
               type="button"
@@ -735,36 +929,23 @@ export default function App() {
           </div>
         )}
 
-        {!user && authReady && (
-          <div className="mx-4 lg:mx-6 mt-4 px-4 py-2.5 bg-gradient-to-r from-sky-50 via-white to-indigo-50 border border-sky-200 rounded-xl flex flex-wrap items-center justify-between gap-3 text-xs surface-3d-sm">
-            <span className="text-slate-700">
-              Mode aperçu local actif (62 lignées clients chargées). Connectez-vous pour synchroniser vos mises à jour sur Firestore.
-            </span>
-            <button
-              type="button"
-              onClick={handleSignIn}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 font-medium text-blue-800 bg-white border border-blue-200 hover:bg-blue-50 rounded-lg btn-3d-light cursor-pointer whitespace-nowrap"
-            >
-              <LogIn className="w-3.5 h-3.5" />
-              Synchroniser avec Google
-            </button>
-          </div>
-        )}
-
-        {/* Main Workspace Content */}
-        <main className="flex-1 p-4 lg:p-6 max-w-[1440px] w-full mx-auto">
+        {/* Main Workspace Content (Starts directly with table) */}
+        <main className="flex-1 p-3 lg:p-4 max-w-[1440px] w-full mx-auto">
           {loadingData && user && entries.length === 0 ? (
-            <div className="space-y-4">
-              <div className="h-24 bg-white border border-slate-200 rounded-xl animate-pulse" />
-              <div className="h-64 bg-white border border-slate-200 rounded-xl animate-pulse" />
+            <div className="space-y-3">
+              <div className="h-20 bg-white border border-slate-200 rounded-xl animate-pulse" />
+              <div className="h-56 bg-white border border-slate-200 rounded-xl animate-pulse" />
             </div>
           ) : (
             <>
               {activeTab === 'database' && (
                 <DailyDatabaseView
-                  entries={entries}
-                  orgNodes={orgNodes}
+                  filteredEntries={filteredEntries}
+                  groupedByDate={groupedByDate}
+                  groupByDay={dbFilters.groupByDay}
+                  hasFilters={hasDbFilters}
                   isAdmin={isAdmin}
+                  onResetFilters={handleResetDbFilters}
                   onAddNew={() => openNewEntryModal()}
                   onEditEntry={openEditEntryModal}
                   onDuplicateEntry={handleDuplicateEntry}
