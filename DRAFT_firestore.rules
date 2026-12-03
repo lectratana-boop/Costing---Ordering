@@ -64,7 +64,9 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'ownerId', 'salesManager', 'salesExecutive', 'merchandisingManager',
-          'factory', 'merchandiser', 'customer', 'createdAt', 'updatedAt'
+          'factory', 'merchandiser', 'customer',
+          'customerMens', 'customerLadies', 'garmentTech', 'patternTech',
+          'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
         && data.salesManager is string && data.salesManager.size() <= 100
@@ -73,6 +75,45 @@ service cloud.firestore {
         && data.factory is string && data.factory.size() >= 1 && data.factory.size() <= 50
         && data.merchandiser is string && data.merchandiser.size() >= 1 && data.merchandiser.size() <= 120
         && data.customer is string && data.customer.size() >= 1 && data.customer.size() <= 120
+        && (!('customerMens' in data) || (data.customerMens is string && data.customerMens.size() <= 120))
+        && (!('customerLadies' in data) || (data.customerLadies is string && data.customerLadies.size() <= 120))
+        && (!('garmentTech' in data) || (data.garmentTech is string && data.garmentTech.size() <= 120))
+        && (!('patternTech' in data) || (data.patternTech is string && data.patternTech.size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: TechMember (Garment Tech / Pattern Tech Roster)
+    function isValidTechMember(data) {
+      return data.keys().hasAll([
+          'ownerId', 'roleType', 'name', 'factory', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'roleType', 'name', 'factory', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.roleType in ['garmentTech', 'patternTech']
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.factory is string && data.factory.size() <= 50
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: TechRelation (Pattern Tech / Garment Tech <-> Customer Ladies / Mens)
+    function isValidTechRelation(data) {
+      return data.keys().hasAll([
+          'ownerId', 'patternTech', 'garmentTech', 'customerLadies', 'customerMens',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'patternTech', 'garmentTech', 'customerLadies', 'customerMens',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.patternTech is string && data.patternTech.size() <= 120
+        && data.garmentTech is string && data.garmentTech.size() <= 120
+        && data.customerLadies is string && data.customerLadies.size() <= 200
+        && data.customerMens is string && data.customerMens.size() <= 200
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -189,12 +230,76 @@ service cloud.firestore {
           isAdminEmail() ||
           incoming().diff(existing()).affectedKeys().hasOnly([
             'salesManager', 'salesExecutive', 'merchandisingManager',
-            'factory', 'merchandiser', 'customer', 'updatedAt'
+            'factory', 'merchandiser', 'customer',
+            'customerMens', 'customerLadies', 'garmentTech', 'patternTech',
+            'updatedAt'
           ])
         );
 
       allow delete: if isEmailVerified()
         && isValidId(nodeId)
+        && (existing().ownerId == request.auth.uid || isAdminEmail());
+    }
+
+    // TechMembers Collection (Garment Tech & Pattern Tech Lists)
+    match /techMembers/{memberId} {
+      allow get: if isValidId(memberId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdminEmail());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdminEmail());
+
+      allow create: if isEmailVerified()
+        && isValidId(memberId)
+        && isValidTechMember(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isEmailVerified()
+        && isValidId(memberId)
+        && isValidTechMember(incoming())
+        && (existing().ownerId == request.auth.uid || isAdminEmail())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdminEmail() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'roleType', 'name', 'factory', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isEmailVerified()
+        && isValidId(memberId)
+        && (existing().ownerId == request.auth.uid || isAdminEmail());
+    }
+
+    // TechRelations Collection (Pattern Tech / Garment Tech <-> Customer Ladies / Mens)
+    match /techRelations/{relationId} {
+      allow get: if isValidId(relationId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdminEmail());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdminEmail());
+
+      allow create: if isEmailVerified()
+        && isValidId(relationId)
+        && isValidTechRelation(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isEmailVerified()
+        && isValidId(relationId)
+        && isValidTechRelation(incoming())
+        && (existing().ownerId == request.auth.uid || isAdminEmail())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdminEmail() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'patternTech', 'garmentTech', 'customerLadies', 'customerMens', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isEmailVerified()
+        && isValidId(relationId)
         && (existing().ownerId == request.auth.uid || isAdminEmail());
     }
 

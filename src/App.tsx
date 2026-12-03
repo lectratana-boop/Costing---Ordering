@@ -40,11 +40,16 @@ import {
   DesignTheme,
   EntryStatus,
   OrgNode,
+  TechMember,
+  TechRelation,
+  TechRoleType,
   WorkspaceTab,
 } from './types/costOrd';
 import {
   buildSeedCostOrdEntries,
   buildSeedOrgNodes,
+  buildSeedTechMembers,
+  buildSeedTechRelations,
   getCurrentWeekStartIso,
   getWeekStartIso,
   normalizeText,
@@ -58,9 +63,12 @@ import { GenealogyExplorer } from './components/GenealogyExplorer';
 import { TeamFactorySummary } from './components/TeamFactorySummary';
 import { EntryFormModal } from './components/EntryFormModal';
 import { OrgNodeModal } from './components/OrgNodeModal';
+import { TechListsModal } from './components/TechListsModal';
 
 const LOCAL_ENTRIES_KEY = 'cost_ord_preview_entries_v2';
-const LOCAL_ORG_KEY = 'cost_ord_preview_org_v1';
+const LOCAL_ORG_KEY = 'cost_ord_preview_org_v3';
+const LOCAL_TECH_KEY = 'cost_ord_preview_tech_v2';
+const LOCAL_TECH_REL_KEY = 'cost_ord_preview_rel_v1';
 
 function createSafeId(prefix: string): string {
   const rand = Math.random().toString(36).slice(2, 10);
@@ -102,13 +110,84 @@ export default function App() {
   const [localEntries, setLocalEntries] = useState<CostOrdEntry[]>(() =>
     loadLocal(LOCAL_ENTRIES_KEY, () => buildSeedCostOrdEntries('local-preview'))
   );
-  const [localOrgNodes, setLocalOrgNodes] = useState<OrgNode[]>(() =>
-    loadLocal(LOCAL_ORG_KEY, () => buildSeedOrgNodes('local-preview'))
+  const [localOrgNodes, setLocalOrgNodes] = useState<OrgNode[]>(() => {
+    const seedNodes = buildSeedOrgNodes('local-preview');
+    const seedMap = new Map(seedNodes.map((s) => [s.id, s]));
+    const mergeWithSeed = (list: OrgNode[]) =>
+      list.map((n) => {
+        const match = seedMap.get(n.id);
+        return {
+          ...n,
+          customerMens: n.customerMens || match?.customerMens || '',
+          customerLadies: n.customerLadies || match?.customerLadies || '',
+          garmentTech: n.garmentTech || match?.garmentTech || '',
+          patternTech: n.patternTech || match?.patternTech || '',
+        };
+      });
+    try {
+      const rawV3 = localStorage.getItem(LOCAL_ORG_KEY);
+      if (rawV3) {
+        const parsed = JSON.parse(rawV3);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed as OrgNode[];
+      }
+      const rawV2 = localStorage.getItem('cost_ord_preview_org_v2');
+      if (rawV2) {
+        const parsedV2 = JSON.parse(rawV2);
+        if (Array.isArray(parsedV2) && parsedV2.length > 0) {
+          return mergeWithSeed(parsedV2 as OrgNode[]);
+        }
+      }
+      const rawV1 = localStorage.getItem('cost_ord_preview_org_v1');
+      if (rawV1) {
+        const parsedV1 = JSON.parse(rawV1);
+        if (Array.isArray(parsedV1) && parsedV1.length > 0) {
+          return mergeWithSeed(parsedV1 as OrgNode[]);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return seedNodes;
+  });
+  const [localTechMembers, setLocalTechMembers] = useState<TechMember[]>(() => {
+    const seedTechs = buildSeedTechMembers('local-preview');
+    try {
+      const rawV2 = localStorage.getItem(LOCAL_TECH_KEY);
+      if (rawV2) {
+        const parsed = JSON.parse(rawV2);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed as TechMember[];
+      }
+      const rawV1 = localStorage.getItem('cost_ord_preview_tech_v1');
+      if (rawV1) {
+        const parsedV1 = JSON.parse(rawV1);
+        if (Array.isArray(parsedV1) && parsedV1.length > 0) {
+          const existingKeys = new Set(
+            (parsedV1 as TechMember[]).map((t) => `${t.roleType}:${normalizeText(t.name)}`)
+          );
+          const merged = [...(parsedV1 as TechMember[])];
+          seedTechs.forEach((s) => {
+            const key = `${s.roleType}:${normalizeText(s.name)}`;
+            if (!existingKeys.has(key)) merged.push(s);
+          });
+          return merged;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return seedTechs;
+  });
+  const [localTechRelations, setLocalTechRelations] = useState<TechRelation[]>(() =>
+    loadLocal(LOCAL_TECH_REL_KEY, () => buildSeedTechRelations('local-preview'))
   );
 
   const [cloudEntries, setCloudEntries] = useState<CostOrdEntry[]>([]);
   const [cloudOrgNodes, setCloudOrgNodes] = useState<OrgNode[]>([]);
+  const [cloudTechMembers, setCloudTechMembers] = useState<TechMember[]>([]);
+  const [cloudTechRelations, setCloudTechRelations] = useState<TechRelation[]>([]);
   const seededUidRef = useRef<string | null>(null);
+  const seededTechMemberUidRef = useRef<string | null>(null);
+  const seededTechRelUidRef = useRef<string | null>(null);
 
   // Modals
   const [entryModalOpen, setEntryModalOpen] = useState(false);
@@ -117,6 +196,7 @@ export default function App() {
 
   const [orgModalOpen, setOrgModalOpen] = useState(false);
   const [editingOrgNode, setEditingOrgNode] = useState<OrgNode | null>(null);
+  const [techModalOpen, setTechModalOpen] = useState(false);
 
   const [dbFilters, setDbFilters] = useState<DatabaseFiltersState>({
     searchQuery: '',
@@ -136,6 +216,8 @@ export default function App() {
 
   const entries = user ? cloudEntries : localEntries;
   const orgNodes = user ? cloudOrgNodes : localOrgNodes;
+  const techMembers = user ? cloudTechMembers : localTechMembers;
+  const techRelations = user ? cloudTechRelations : localTechRelations;
 
   const currentWeekStartIso = getCurrentWeekStartIso();
 
@@ -378,14 +460,34 @@ export default function App() {
   }, [localOrgNodes]);
 
   useEffect(() => {
+    try {
+      localStorage.setItem(LOCAL_TECH_KEY, JSON.stringify(localTechMembers));
+    } catch {
+      // ignore
+    }
+  }, [localTechMembers]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LOCAL_TECH_REL_KEY, JSON.stringify(localTechRelations));
+    } catch {
+      // ignore
+    }
+  }, [localTechRelations]);
+
+  useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
       setAuthReady(true);
 
       if (!currentUser) {
         seededUidRef.current = null;
+        seededTechMemberUidRef.current = null;
+        seededTechRelUidRef.current = null;
         setCloudEntries([]);
         setCloudOrgNodes([]);
+        setCloudTechMembers([]);
+        setCloudTechRelations([]);
         return;
       }
 
@@ -440,6 +542,14 @@ export default function App() {
       ? query(collection(db, 'costOrdEntries'))
       : query(collection(db, 'costOrdEntries'), where('ownerId', '==', user.uid));
 
+    const techQuery = adminAccess
+      ? query(collection(db, 'techMembers'))
+      : query(collection(db, 'techMembers'), where('ownerId', '==', user.uid));
+
+    const techRelationsQuery = adminAccess
+      ? query(collection(db, 'techRelations'))
+      : query(collection(db, 'techRelations'), where('ownerId', '==', user.uid));
+
     const unsubOrg = onSnapshot(
       orgQuery,
       async (snapshot) => {
@@ -477,16 +587,105 @@ export default function App() {
       }
     );
 
+    const unsubTech = onSnapshot(
+      techQuery,
+      async (snapshot) => {
+        const rows: TechMember[] = snapshot.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<TechMember, 'id'>),
+        }));
+        setCloudTechMembers(rows);
+
+        if (rows.length === 0 && seededTechMemberUidRef.current !== user.uid) {
+          seededTechMemberUidRef.current = user.uid;
+          await seedMissingTechMembers(user.uid);
+        }
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, 'techMembers');
+      }
+    );
+
+    const unsubTechRelations = onSnapshot(
+      techRelationsQuery,
+      async (snapshot) => {
+        const rows: TechRelation[] = snapshot.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<TechRelation, 'id'>),
+        }));
+        setCloudTechRelations(rows);
+
+        if (rows.length === 0 && seededTechRelUidRef.current !== user.uid) {
+          seededTechRelUidRef.current = user.uid;
+          await seedMissingTechRelations(user.uid);
+        }
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, 'techRelations');
+      }
+    );
+
     return () => {
       unsubOrg();
       unsubEntries();
+      unsubTech();
+      unsubTechRelations();
     };
   }, [authReady, user]);
+
+  const seedMissingTechMembers = async (uid: string) => {
+    const safePrefix = uid.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 16);
+    const seedMembers = buildSeedTechMembers(uid);
+    try {
+      const batch = writeBatch(db);
+      seedMembers.forEach((member) => {
+        const docId = `${safePrefix}-${member.id}`;
+        batch.set(doc(db, 'techMembers', docId), {
+          ownerId: uid,
+          roleType: member.roleType,
+          name: member.name,
+          factory: member.factory,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      });
+      await batch.commit();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'seed-tech-members');
+    }
+  };
+
+  const seedMissingTechRelations = async (uid: string) => {
+    const safePrefix = uid.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 16);
+    const seedRelations = buildSeedTechRelations(uid);
+    try {
+      const batch = writeBatch(db);
+      seedRelations.forEach((rel) => {
+        const docId = `${safePrefix}-${rel.id}`;
+        batch.set(doc(db, 'techRelations', docId), {
+          ownerId: uid,
+          patternTech: rel.patternTech,
+          garmentTech: rel.garmentTech,
+          customerLadies: rel.customerLadies,
+          customerMens: rel.customerMens,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      });
+      await batch.commit();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'seed-tech-relations');
+    }
+  };
 
   const seedInitialFirestoreData = async (uid: string) => {
     const safePrefix = uid.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 16);
     const seedNodes = buildSeedOrgNodes(uid);
     const seedEntries = buildSeedCostOrdEntries(uid);
+    const seedTechs = buildSeedTechMembers(uid);
+    const seedRelations = buildSeedTechRelations(uid);
+    seededTechMemberUidRef.current = uid;
+    seededTechRelUidRef.current = uid;
 
     try {
       const batch = writeBatch(db);
@@ -500,6 +699,10 @@ export default function App() {
           factory: node.factory,
           merchandiser: node.merchandiser,
           customer: node.customer,
+          customerMens: node.customerMens || '',
+          customerLadies: node.customerLadies || '',
+          garmentTech: node.garmentTech || '',
+          patternTech: node.patternTech || '',
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
@@ -525,6 +728,31 @@ export default function App() {
           factory: entry.factory,
           merchandiser: entry.merchandiser,
           notes: entry.notes,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      });
+
+      seedTechs.forEach((member) => {
+        const docId = `${safePrefix}-${member.id}`;
+        batch.set(doc(db, 'techMembers', docId), {
+          ownerId: uid,
+          roleType: member.roleType,
+          name: member.name,
+          factory: member.factory,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      });
+
+      seedRelations.forEach((rel) => {
+        const docId = `${safePrefix}-${rel.id}`;
+        batch.set(doc(db, 'techRelations', docId), {
+          ownerId: uid,
+          patternTech: rel.patternTech,
+          garmentTech: rel.garmentTech,
+          customerLadies: rel.customerLadies,
+          customerMens: rel.customerMens,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
@@ -674,15 +902,23 @@ export default function App() {
   const handleSaveOrgNode = async (
     payload: Omit<OrgNode, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>
   ) => {
+    const normalizedPayload = {
+      ...payload,
+      customerMens: payload.customerMens || '',
+      customerLadies: payload.customerLadies || '',
+      garmentTech: payload.garmentTech || '',
+      patternTech: payload.patternTech || '',
+    };
+
     if (!user) {
       if (editingOrgNode) {
         setLocalOrgNodes((prev) =>
-          prev.map((n) => (n.id === editingOrgNode.id ? { ...n, ...payload } : n))
+          prev.map((n) => (n.id === editingOrgNode.id ? { ...n, ...normalizedPayload } : n))
         );
         showToast('Rattachement mis à jour (aperçu local).');
       } else {
         setLocalOrgNodes((prev) => [
-          { id: createSafeId('org'), ownerId: 'local-preview', ...payload },
+          { id: createSafeId('org'), ownerId: 'local-preview', ...normalizedPayload },
           ...prev,
         ]);
         showToast('Rattachement ajouté (aperçu local).');
@@ -694,7 +930,7 @@ export default function App() {
       const path = `orgNodes/${editingOrgNode.id}`;
       try {
         await updateDoc(doc(db, 'orgNodes', editingOrgNode.id), {
-          ...payload,
+          ...normalizedPayload,
           updatedAt: serverTimestamp(),
         });
         showToast('Rattachement mis à jour.');
@@ -707,7 +943,7 @@ export default function App() {
       try {
         await setDoc(doc(db, 'orgNodes', newId), {
           ownerId: user.uid,
-          ...payload,
+          ...normalizedPayload,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
@@ -715,6 +951,230 @@ export default function App() {
       } catch (err) {
         handleFirestoreError(err, OperationType.CREATE, path);
       }
+    }
+  };
+
+  const handleQuickAddCustomer = async (
+    payload: Omit<OrgNode, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>
+  ) => {
+    const normalizedPayload = {
+      ...payload,
+      customerMens: payload.customerMens || '',
+      customerLadies: payload.customerLadies || '',
+      garmentTech: payload.garmentTech || '',
+      patternTech: payload.patternTech || '',
+    };
+
+    if (!user) {
+      setLocalOrgNodes((prev) => [
+        { id: createSafeId('org'), ownerId: 'local-preview', ...normalizedPayload },
+        ...prev,
+      ]);
+      showToast(`Customer « ${normalizedPayload.customer} » ajouté.`);
+      return;
+    }
+
+    const newId = createSafeId('org');
+    const path = `orgNodes/${newId}`;
+    try {
+      await setDoc(doc(db, 'orgNodes', newId), {
+        ownerId: user.uid,
+        ...normalizedPayload,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      showToast(`Customer « ${normalizedPayload.customer} » ajouté.`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, path);
+    }
+  };
+
+  const handleQuickDeleteCustomer = async (customerName: string): Promise<number> => {
+    const norm = normalizeText(customerName);
+    const matches = orgNodes.filter((n) => normalizeText(n.customer) === norm);
+    if (matches.length === 0) return 0;
+
+    if (!user) {
+      const ids = new Set(matches.map((m) => m.id));
+      setLocalOrgNodes((prev) => prev.filter((n) => !ids.has(n.id)));
+      showToast(`Customer « ${customerName} » supprimé.`);
+      return matches.length;
+    }
+
+    try {
+      const batch = writeBatch(db);
+      matches.forEach((m) => {
+        batch.delete(doc(db, 'orgNodes', m.id));
+      });
+      await batch.commit();
+      showToast(`Customer « ${customerName} » supprimé.`);
+      return matches.length;
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `orgNodes/${matches[0].id}`);
+      return 0;
+    }
+  };
+
+  const handleSaveTechMember = async (payload: {
+    roleType: TechRoleType;
+    name: string;
+    factory: string;
+  }) => {
+    if (!user) {
+      setLocalTechMembers((prev) => [
+        { id: createSafeId('tech'), ownerId: 'local-preview', ...payload },
+        ...prev,
+      ]);
+      showToast(`${payload.name} ajouté à la liste.`);
+      return;
+    }
+
+    const newId = createSafeId('tech');
+    const path = `techMembers/${newId}`;
+    try {
+      await setDoc(doc(db, 'techMembers', newId), {
+        ownerId: user.uid,
+        ...payload,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      showToast(`${payload.name} enregistré.`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, path);
+    }
+  };
+
+  const handleDeleteTechMember = async (member: TechMember) => {
+    if (!user) {
+      setLocalTechMembers((prev) => prev.filter((t) => t.id !== member.id));
+      showToast(`${member.name} supprimé.`);
+      return;
+    }
+
+    const path = `techMembers/${member.id}`;
+    try {
+      await deleteDoc(doc(db, 'techMembers', member.id));
+      showToast(`${member.name} supprimé.`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, path);
+    }
+  };
+
+  const handleSaveTechRelation = async (
+    payload: {
+      patternTech: string;
+      garmentTech: string;
+      customerLadies: string;
+      customerMens: string;
+    },
+    editingId?: string
+  ) => {
+    if (!user) {
+      if (editingId) {
+        setLocalTechRelations((prev) =>
+          prev.map((r) => (r.id === editingId ? { ...r, ...payload } : r))
+        );
+        showToast('Relation Tech ↔ Customer mise à jour.');
+      } else {
+        setLocalTechRelations((prev) => [
+          { id: createSafeId('rel'), ownerId: 'local-preview', ...payload },
+          ...prev,
+        ]);
+        showToast('Relation Tech ↔ Customer ajoutée.');
+      }
+      return;
+    }
+
+    if (editingId) {
+      const path = `techRelations/${editingId}`;
+      try {
+        await updateDoc(doc(db, 'techRelations', editingId), {
+          ...payload,
+          updatedAt: serverTimestamp(),
+        });
+        showToast('Relation Tech ↔ Customer mise à jour.');
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, path);
+      }
+    } else {
+      const newId = createSafeId('rel');
+      const path = `techRelations/${newId}`;
+      try {
+        await setDoc(doc(db, 'techRelations', newId), {
+          ownerId: user.uid,
+          ...payload,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        showToast('Relation Tech ↔ Customer enregistrée.');
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, path);
+      }
+    }
+  };
+
+  const handleDeleteTechRelation = async (relation: TechRelation) => {
+    if (!user) {
+      setLocalTechRelations((prev) => prev.filter((r) => r.id !== relation.id));
+      showToast('Relation Tech ↔ Customer supprimée.');
+      return;
+    }
+
+    const path = `techRelations/${relation.id}`;
+    try {
+      await deleteDoc(doc(db, 'techRelations', relation.id));
+      showToast('Relation Tech ↔ Customer supprimée.');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, path);
+    }
+  };
+
+  const handleBatchUpdateOrgNodes = async (
+    updates: {
+      id: string;
+      garmentTech: string;
+      patternTech: string;
+      customerMens: string;
+      customerLadies: string;
+    }[]
+  ) => {
+    if (updates.length === 0) return;
+
+    if (!user) {
+      const updateMap = new Map(updates.map((u) => [u.id, u]));
+      setLocalOrgNodes((prev) =>
+        prev.map((n) => {
+          const u = updateMap.get(n.id);
+          return u
+            ? {
+                ...n,
+                garmentTech: u.garmentTech,
+                patternTech: u.patternTech,
+                customerMens: u.customerMens,
+                customerLadies: u.customerLadies,
+              }
+            : n;
+        })
+      );
+      showToast(`${updates.length} fiche(s) généalogique(s) mise(s) à jour.`);
+      return;
+    }
+
+    try {
+      const batch = writeBatch(db);
+      updates.forEach((u) => {
+        batch.update(doc(db, 'orgNodes', u.id), {
+          garmentTech: u.garmentTech,
+          patternTech: u.patternTech,
+          customerMens: u.customerMens,
+          customerLadies: u.customerLadies,
+          updatedAt: serverTimestamp(),
+        });
+      });
+      await batch.commit();
+      showToast(`${updates.length} fiche(s) synchronisée(s).`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `orgNodes/${updates[0].id}`);
     }
   };
 
@@ -1007,11 +1467,14 @@ export default function App() {
               {activeTab === 'genealogy' && (
                 <GenealogyExplorer
                   orgNodes={orgNodes}
+                  techMembers={techMembers}
+                  techRelations={techRelations}
                   entries={entries}
                   onAddOrgNode={() => {
                     setEditingOrgNode(null);
                     setOrgModalOpen(true);
                   }}
+                  onOpenTechListsModal={() => setTechModalOpen(true)}
                   onEditOrgNode={(node) => {
                     setEditingOrgNode(node);
                     setOrgModalOpen(true);
@@ -1040,6 +1503,8 @@ export default function App() {
         isOpen={entryModalOpen}
         onClose={() => setEntryModalOpen(false)}
         onSave={handleSaveEntry}
+        onQuickAddCustomer={handleQuickAddCustomer}
+        onQuickDeleteCustomer={handleQuickDeleteCustomer}
         initialEntry={editingEntry}
         prefillLineage={prefillLineage}
         orgNodes={orgNodes}
@@ -1052,6 +1517,20 @@ export default function App() {
         onSave={handleSaveOrgNode}
         initialNode={editingOrgNode}
         orgNodes={orgNodes}
+        techMembers={techMembers}
+      />
+
+      <TechListsModal
+        isOpen={techModalOpen}
+        onClose={() => setTechModalOpen(false)}
+        orgNodes={orgNodes}
+        techMembers={techMembers}
+        techRelations={techRelations}
+        onSaveTechMember={handleSaveTechMember}
+        onDeleteTechMember={handleDeleteTechMember}
+        onSaveTechRelation={handleSaveTechRelation}
+        onDeleteTechRelation={handleDeleteTechRelation}
+        onBatchUpdateOrgNodes={handleBatchUpdateOrgNodes}
       />
 
       {/* Toast Notification */}

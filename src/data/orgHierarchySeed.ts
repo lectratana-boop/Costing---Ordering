@@ -1,6 +1,25 @@
-import { CostOrdEntry, OrgNode } from '../types/costOrd';
+import { CostOrdEntry, OrgNode, TechMember, TechRelation } from '../types/costOrd';
 
 type OrgSeedRow = Omit<OrgNode, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>;
+
+function deriveMensLadies(customer: string): { customerMens: string; customerLadies: string } {
+  const lower = customer.toLowerCase();
+  const hasMens = /\bmens\b/.test(lower);
+  const hasLadies = /\bladies\b/.test(lower);
+  if (hasMens && hasLadies) {
+    const base = customer
+      .replace(/mens\s*\+\s*ladies/i, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+    return {
+      customerMens: `${base} Mens`.trim(),
+      customerLadies: `${base} Ladies`.trim(),
+    };
+  }
+  if (hasMens) return { customerMens: customer, customerLadies: '' };
+  if (hasLadies) return { customerMens: '', customerLadies: customer };
+  return { customerMens: '', customerLadies: '' };
+}
 
 const RAW_ORG_MATRIX: OrgSeedRow[] = [
   // Sales Executive: Zo -> Merchandising Manager: Ravaka
@@ -76,12 +95,181 @@ const RAW_ORG_MATRIX: OrgSeedRow[] = [
   { salesManager: '', salesExecutive: 'Arnaud', merchandisingManager: 'Devika', factory: 'ABE', merchandiser: 'Devika/Irene', customer: 'David Donahue' },
 ];
 
-export function buildSeedOrgNodes(ownerId = 'local-preview'): OrgNode[] {
-  return RAW_ORG_MATRIX.map((row, idx) => ({
-    id: `org-seed-${String(idx + 1).padStart(3, '0')}`,
+export function buildSeedTechMembers(ownerId = 'local-preview'): TechMember[] {
+  const patternTechs = [
+    { name: 'Williamn', factory: 'ABE' },
+    { name: 'Lova', factory: 'ABE' },
+    { name: 'Nicolas', factory: 'ABE' },
+    { name: 'Haja', factory: 'TANA' },
+    { name: 'Tiana Nantenaina', factory: 'ABE' },
+    { name: 'Niaina', factory: 'ABE' },
+    { name: 'Michel RAFARALAHY', factory: 'TANA' },
+    { name: 'Joh', factory: 'TANA' },
+  ];
+  const garmentTechs = [
+    { name: 'Sandra R', factory: 'TANA' },
+    { name: 'Annie', factory: 'ABE' },
+    { name: 'Tom na Toky manitra', factory: 'ABE' },
+    { name: 'Josoa', factory: 'TANA' },
+    { name: 'Miantsa fitia', factory: 'ABE' },
+    { name: 'Andrianina', factory: 'TANA' },
+  ];
+  return [
+    ...patternTechs.map((t, idx) => ({
+      id: `tech-pt-${String(idx + 1).padStart(3, '0')}`,
+      ownerId,
+      roleType: 'patternTech' as const,
+      name: t.name,
+      factory: t.factory,
+    })),
+    ...garmentTechs.map((t, idx) => ({
+      id: `tech-gt-${String(idx + 1).padStart(3, '0')}`,
+      ownerId,
+      roleType: 'garmentTech' as const,
+      name: t.name,
+      factory: t.factory,
+    })),
+  ];
+}
+
+export function buildSeedTechRelations(ownerId = 'local-preview'): TechRelation[] {
+  const rows: Omit<TechRelation, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>[] = [
+    { patternTech: 'Williamn', garmentTech: 'Sandra R', customerLadies: 'Cap union', customerMens: '' },
+    { patternTech: 'Williamn', garmentTech: 'Annie', customerLadies: 'Pringles', customerMens: '' },
+    { patternTech: 'Lova', garmentTech: 'Sandra R', customerLadies: '', customerMens: 'Cap union' },
+    { patternTech: 'Lova', garmentTech: 'Tom na Toky manitra', customerLadies: 'Brooks', customerMens: 'Brooks' },
+    { patternTech: 'Nicolas', garmentTech: 'Josoa', customerLadies: '', customerMens: 'dillard Rowm/ daniel cremieux/cremieix jeans' },
+    { patternTech: 'Haja', garmentTech: 'Miantsa fitia', customerLadies: '', customerMens: 'Pringles' },
+    { patternTech: 'Haja', garmentTech: 'Josoa', customerLadies: '', customerMens: 'Kway' },
+    { patternTech: 'Tiana Nantenaina', garmentTech: 'Josoa', customerLadies: '', customerMens: 'Spitz' },
+    { patternTech: 'Niaina', garmentTech: 'Annie', customerLadies: '', customerMens: 'JCREW and Boys' },
+    { patternTech: 'Michel RAFARALAHY', garmentTech: 'Sandra R', customerLadies: '', customerMens: 'Woolworths' },
+    { patternTech: 'Joh', garmentTech: 'Andrianina', customerLadies: 'Woolworths', customerMens: '' },
+  ];
+
+  return rows.map((row, idx) => ({
+    id: `rel-seed-${String(idx + 1).padStart(3, '0')}`,
     ownerId,
     ...row,
   }));
+}
+
+function getTechSummaryForSeedCustomer(customer: string): {
+  customerMens?: string;
+  customerLadies?: string;
+  garmentTech?: string;
+  patternTech?: string;
+} {
+  const norm = normalizeText(customer);
+  if (norm === 'pringle mens + ladies') {
+    return {
+      customerLadies: 'Pringles',
+      customerMens: 'Pringles',
+      garmentTech: 'Annie (L) / Miantsa fitia (M)',
+      patternTech: 'Williamn (L) / Haja (M)',
+    };
+  }
+  if (norm === 'woolworths t48' || norm === 'ww edit' || norm === 'ww icon' || norm === 'ww t43') {
+    return {
+      customerLadies: 'Woolworths',
+      customerMens: 'Woolworths',
+      garmentTech: 'Andrianina (L) / Sandra R (M)',
+      patternTech: 'Joh (L) / Michel RAFARALAHY (M)',
+    };
+  }
+  if (norm === 'brooks brothers dress shirts' || norm === 'brooks brothers sport shirts') {
+    return {
+      customerLadies: 'Brooks',
+      customerMens: 'Brooks',
+      garmentTech: 'Tom na Toky manitra',
+      patternTech: 'Lova',
+    };
+  }
+  if (norm === 'kway') {
+    return {
+      customerMens: 'Kway',
+      garmentTech: 'Josoa',
+      patternTech: 'Haja',
+    };
+  }
+  if (norm === 'spitz') {
+    return {
+      customerMens: 'Spitz',
+      garmentTech: 'Josoa',
+      patternTech: 'Tiana Nantenaina',
+    };
+  }
+  if (norm === 'j crew' || norm === 'dillards boys') {
+    return {
+      customerMens: 'JCREW and Boys',
+      garmentTech: 'Annie',
+      patternTech: 'Niaina',
+    };
+  }
+  if (
+    norm === 'dillards rowm' ||
+    norm === 'dillards daniel cremieux' ||
+    norm === 'dillards cremieux jeans' ||
+    norm === 'dillards cremieux signature'
+  ) {
+    return {
+      customerMens: 'dillard Rowm/ daniel cremieux/cremieix jeans',
+      garmentTech: 'Josoa',
+      patternTech: 'Nicolas',
+    };
+  }
+  return {};
+}
+
+const CUSTOMER_KEYWORD_GROUPS: string[][] = [
+  ['pringle', 'pringles'],
+  ['woolworths', 'ww edit', 'ww icon', 'ww t43', 'ww t48'],
+  ['brooks', 'brooks brothers'],
+  ['j crew', 'jcrew'],
+  ['dillards boys', 'jcrew and boys'],
+  ['dillards rowm', 'dillard rowm', 'daniel cremieux', 'cremieux jeans', 'cremieix jeans'],
+  ['kway'],
+  ['spitz'],
+  ['cap union'],
+];
+
+export function doesTextMatchCustomerAlias(textA: string, textB: string): boolean {
+  const a = normalizeText(textA);
+  const b = normalizeText(textB);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  if (a.length >= 4 && b.includes(a)) return true;
+  if (b.length >= 4 && a.includes(b)) return true;
+
+  for (const group of CUSTOMER_KEYWORD_GROUPS) {
+    const matchA = group.some((kw) => a.includes(kw));
+    const matchB = group.some((kw) => b.includes(kw));
+    if (matchA && matchB) return true;
+  }
+  return false;
+}
+
+export function doesTechRelationMatchCustomer(rel: TechRelation, customerName: string): boolean {
+  return (
+    doesTextMatchCustomerAlias(rel.customerLadies, customerName) ||
+    doesTextMatchCustomerAlias(rel.customerMens, customerName)
+  );
+}
+
+export function buildSeedOrgNodes(ownerId = 'local-preview'): OrgNode[] {
+  return RAW_ORG_MATRIX.map((row, idx) => {
+    const ml = deriveMensLadies(row.customer);
+    const tech = getTechSummaryForSeedCustomer(row.customer);
+    return {
+      id: `org-seed-${String(idx + 1).padStart(3, '0')}`,
+      ownerId,
+      ...row,
+      customerMens: tech.customerMens ?? ml.customerMens,
+      customerLadies: tech.customerLadies ?? ml.customerLadies,
+      garmentTech: tech.garmentTech ?? '',
+      patternTech: tech.patternTech ?? '',
+    };
+  });
 }
 
 export function buildSeedCostOrdEntries(ownerId = 'local-preview'): CostOrdEntry[] {

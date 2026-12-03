@@ -98,6 +98,22 @@
           "minLength": 1,
           "maxLength": 120
         },
+        "customerMens": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "customerLadies": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "garmentTech": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "patternTech": {
+          "type": "string",
+          "maxLength": 120
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -115,6 +131,94 @@
         "factory",
         "merchandiser",
         "customer",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TechMember": {
+      "title": "TechMember",
+      "description": "Garment Tech or Pattern Tech roster entry managed by workspace users.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roleType": {
+          "type": "string",
+          "enum": ["garmentTech", "patternTech"]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "factory": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "roleType",
+        "name",
+        "factory",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TechRelation": {
+      "title": "TechRelation",
+      "description": "Matrix linking Pattern Tech, Garment Tech, Customer Ladies, and Customer Mens.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "patternTech": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "garmentTech": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "customerLadies": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "customerMens": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "patternTech",
+        "garmentTech",
+        "customerLadies",
+        "customerMens",
         "createdAt",
         "updatedAt"
       ]
@@ -241,7 +345,15 @@
     },
     "/orgNodes/{nodeId}": {
       "schema": { "$ref": "#/entities/OrgNode" },
-      "description": "Organizational genealogy branches connecting Sales Executive, Merchandising Manager, Factory, Merchandiser, and Customer."
+      "description": "Organizational genealogy branches connecting Sales Executive, Merchandising Manager, Factory, Merchandiser, Garment Tech, Pattern Tech, and Customer (Mens/Ladies)."
+    },
+    "/techMembers/{memberId}": {
+      "schema": { "$ref": "#/entities/TechMember" },
+      "description": "Master list of Garment Tech and Pattern Tech specialists."
+    },
+    "/techRelations/{relationId}": {
+      "schema": { "$ref": "#/entities/TechRelation" },
+      "description": "Matrix mapping Pattern Tech and Garment Tech to Customer Ladies and Customer Mens."
     },
     "/costOrdEntries/{entryId}": {
       "schema": { "$ref": "#/entities/CostOrdEntry" },

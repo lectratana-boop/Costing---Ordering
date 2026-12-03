@@ -1,6 +1,6 @@
 import React from 'react';
 import { Archive, CalendarRange, Download, Layers, List, RotateCcw, Search } from 'lucide-react';
-import { EntryStatus, EntryType, SearchCategory } from '../types/costOrd';
+import { EntrySearchCategory, EntryStatus, EntryType } from '../types/costOrd';
 import { formatShortDate } from '../data/orgHierarchySeed';
 
 export type PeriodScope = 'current_week' | 'archives' | 'all';
@@ -12,7 +12,7 @@ export interface DatabaseFiltersState {
   typeFilter: 'ALL' | EntryType;
   statusFilter: 'ALL' | EntryStatus;
   seasonFilter: string;
-  category: SearchCategory;
+  category: EntrySearchCategory;
   categoryValue: string;
   periodScope: PeriodScope;
   groupMode: GroupMode;
@@ -37,7 +37,7 @@ interface SidebarDatabaseControlsProps {
   onExportCsv: () => void;
 }
 
-const FILTER_CATEGORIES: { id: SearchCategory; label: string }[] = [
+const FILTER_CATEGORIES: { id: EntrySearchCategory; label: string }[] = [
   { id: 'all', label: 'Toutes catégories' },
   { id: 'customer', label: 'Customer' },
   { id: 'factory', label: 'Factorie' },
@@ -256,7 +256,7 @@ export const SidebarDatabaseControls: React.FC<SidebarDatabaseControlsProps> = (
           value={filters.category}
           onChange={(e) =>
             onChangeFilters({
-              category: e.target.value as SearchCategory,
+              category: e.target.value as EntrySearchCategory,
               categoryValue: '',
             })
           }

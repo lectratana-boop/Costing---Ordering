@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { X, Link2, GitBranch, Check } from 'lucide-react';
+import { X, Link2, GitBranch, Check, Plus, Trash2 } from 'lucide-react';
 import {
   CostOrdEntry,
   EntryStatus,
@@ -13,6 +13,10 @@ interface EntryFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSave: (data: Omit<CostOrdEntry, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  onQuickAddCustomer: (
+    data: Omit<OrgNode, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>
+  ) => Promise<void>;
+  onQuickDeleteCustomer: (customerName: string) => Promise<number>;
   initialEntry?: CostOrdEntry | null;
   prefillLineage?: Partial<OrgNode> | null;
   orgNodes: OrgNode[];
@@ -25,6 +29,8 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
   isOpen,
   onClose,
   onSave,
+  onQuickAddCustomer,
+  onQuickDeleteCustomer,
   initialEntry,
   prefillLineage,
   orgNodes,
@@ -51,9 +57,27 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
+  // Quick Add / Delete Customer inside modal
+  const [showAddCustomer, setShowAddCustomer] = useState(false);
+  const [confirmDeleteCustomer, setConfirmDeleteCustomer] = useState(false);
+  const [customerActionBusy, setCustomerActionBusy] = useState(false);
+  const [customerActionNotice, setCustomerActionNotice] = useState('');
+  const [newCustName, setNewCustName] = useState('');
+  const [newCustMens, setNewCustMens] = useState('');
+  const [newCustLadies, setNewCustLadies] = useState('');
+  const [newCustSe, setNewCustSe] = useState('');
+  const [newCustMm, setNewCustMm] = useState('');
+  const [newCustFactory, setNewCustFactory] = useState('');
+  const [newCustMerch, setNewCustMerch] = useState('');
+  const [newCustGarmentTech, setNewCustGarmentTech] = useState('');
+  const [newCustPatternTech, setNewCustPatternTech] = useState('');
+
   useEffect(() => {
     if (!isOpen) return;
     setErrorMsg('');
+    setShowAddCustomer(false);
+    setConfirmDeleteCustomer(false);
+    setCustomerActionNotice('');
     if (initialEntry) {
       setDate(initialEntry.date);
       setSeason(initialEntry.season);
@@ -102,6 +126,21 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
     return Array.from(map.values()).sort((a, b) => a.localeCompare(b, 'fr'));
   }, [orgNodes]);
 
+  const orgSuggestions = useMemo(() => {
+    const uniq = (arr: (string | undefined)[]) =>
+      Array.from(new Set(arr.map((v) => (v || '').trim()).filter(Boolean))).sort((a, b) =>
+        a.localeCompare(b, 'fr')
+      );
+    return {
+      salesExecutives: uniq(orgNodes.map((n) => n.salesExecutive)),
+      managers: uniq(orgNodes.map((n) => n.merchandisingManager)),
+      factories: uniq(['TANA', 'ABE', 'MRU', ...orgNodes.map((n) => n.factory)]),
+      merchandisers: uniq(orgNodes.map((n) => n.merchandiser)),
+      garmentTechs: uniq(orgNodes.map((n) => n.garmentTech)),
+      patternTechs: uniq(orgNodes.map((n) => n.patternTech)),
+    };
+  }, [orgNodes]);
+
   const matchingBranches = useMemo(() => {
     const norm = normalizeText(customer);
     if (!norm) return [];
@@ -119,6 +158,8 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
 
   const handleCustomerChange = (val: string) => {
     setCustomer(val);
+    setConfirmDeleteCustomer(false);
+    setCustomerActionNotice('');
     const norm = normalizeText(val);
     const exactMatches = orgNodes.filter((n) => normalizeText(n.customer) === norm);
     if (exactMatches.length === 1) {
@@ -128,6 +169,99 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
       setMerchandisingManager(match.merchandisingManager);
       setFactory(match.factory);
       setMerchandiser(match.merchandiser);
+    }
+  };
+
+  const handleToggleAddCustomer = () => {
+    if (showAddCustomer) {
+      setShowAddCustomer(false);
+      return;
+    }
+    setConfirmDeleteCustomer(false);
+    setCustomerActionNotice('');
+    const alreadyExists = matchingBranches.length > 0;
+    setNewCustName(alreadyExists ? '' : customer.trim());
+    setNewCustMens('');
+    setNewCustLadies('');
+    setNewCustSe(salesExecutive.trim());
+    setNewCustMm(merchandisingManager.trim());
+    setNewCustFactory(factory.trim() || 'TANA');
+    setNewCustMerch(merchandiser.trim());
+    setNewCustGarmentTech('');
+    setNewCustPatternTech('');
+    setShowAddCustomer(true);
+  };
+
+  const handleConfirmAddCustomer = async () => {
+    const cleanName = newCustName.trim();
+    if (!cleanName) {
+      setErrorMsg('Saisissez le nom du nouveau customer.');
+      return;
+    }
+    setErrorMsg('');
+    setCustomerActionBusy(true);
+    try {
+      const resolvedSe = (newCustSe.trim() || 'À définir').slice(0, FIELD_LIMITS.salesExecutive);
+      const resolvedMm = (newCustMm.trim() || 'À définir').slice(0, FIELD_LIMITS.merchandisingManager);
+      const resolvedFactory = (newCustFactory.trim().toUpperCase() || 'TANA').slice(0, FIELD_LIMITS.factory);
+      const resolvedMerch = (newCustMerch.trim() || 'À définir').slice(0, FIELD_LIMITS.merchandiser);
+
+      await onQuickAddCustomer({
+        salesManager: salesManager.trim().slice(0, FIELD_LIMITS.salesManager),
+        salesExecutive: resolvedSe,
+        merchandisingManager: resolvedMm,
+        factory: resolvedFactory,
+        merchandiser: resolvedMerch,
+        customer: cleanName.slice(0, FIELD_LIMITS.customer),
+        customerMens: newCustMens.trim().slice(0, FIELD_LIMITS.customerMens),
+        customerLadies: newCustLadies.trim().slice(0, FIELD_LIMITS.customerLadies),
+        garmentTech: newCustGarmentTech.trim().slice(0, FIELD_LIMITS.garmentTech),
+        patternTech: newCustPatternTech.trim().slice(0, FIELD_LIMITS.patternTech),
+      });
+
+      setCustomer(cleanName);
+      setSalesExecutive(resolvedSe);
+      setMerchandisingManager(resolvedMm);
+      setFactory(resolvedFactory);
+      setMerchandiser(resolvedMerch);
+      setShowAddCustomer(false);
+      setCustomerActionNotice(`Customer « ${cleanName} » ajouté et sélectionné.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Erreur lors de l’ajout du customer.');
+    } finally {
+      setCustomerActionBusy(false);
+    }
+  };
+
+  const handleClickDeleteCustomer = () => {
+    setErrorMsg('');
+    setCustomerActionNotice('');
+    if (!customer.trim()) return;
+    if (matchingBranches.length === 0) {
+      setCustomer('');
+      return;
+    }
+    setShowAddCustomer(false);
+    setConfirmDeleteCustomer((prev) => !prev);
+  };
+
+  const handleConfirmDeleteCustomer = async () => {
+    const targetName = customer.trim();
+    if (!targetName) return;
+    setCustomerActionBusy(true);
+    try {
+      const removedCount = await onQuickDeleteCustomer(targetName);
+      setConfirmDeleteCustomer(false);
+      setCustomer('');
+      setCustomerActionNotice(
+        removedCount > 0
+          ? `Customer « ${targetName} » supprimé (${removedCount} lignée${removedCount > 1 ? 's' : ''}).`
+          : `Champ client effacé.`
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Erreur lors de la suppression du customer.');
+    } finally {
+      setCustomerActionBusy(false);
     }
   };
 
@@ -196,7 +330,7 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="entry-modal-title"
-        className="bg-white border border-slate-200 rounded-xl w-full max-w-2xl overflow-hidden my-8"
+        className="bg-white border border-slate-200 rounded-xl w-full max-w-2xl overflow-hidden my-8 shadow-xl"
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
           <div>
@@ -217,7 +351,7 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
           {errorMsg && (
             <div className="p-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg">
               {errorMsg}
@@ -296,17 +430,47 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
               <label className="block text-xs font-medium text-slate-700 mb-1.5">
                 Customer <span className="text-red-600">*</span>
               </label>
-              <input
-                type="text"
-                required
-                disabled={isLocked}
-                maxLength={FIELD_LIMITS.customer}
-                list="customer-suggestions"
-                placeholder="Sélectionner ou saisir un client..."
-                value={customer}
-                onChange={(e) => handleCustomerChange(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900"
-              />
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  required
+                  disabled={isLocked}
+                  maxLength={FIELD_LIMITS.customer}
+                  list="customer-suggestions"
+                  placeholder="Sélectionner ou saisir un client..."
+                  value={customer}
+                  onChange={(e) => handleCustomerChange(e.target.value)}
+                  className="w-full min-w-0 px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900"
+                />
+                <button
+                  type="button"
+                  disabled={isLocked}
+                  onClick={handleToggleAddCustomer}
+                  title="Ajouter un nouveau customer"
+                  aria-label="Ajouter un nouveau customer"
+                  className={`h-[38px] w-[38px] shrink-0 inline-flex items-center justify-center rounded-lg border transition-colors cursor-pointer disabled:opacity-40 ${
+                    showAddCustomer
+                      ? 'bg-indigo-700 text-white border-indigo-800'
+                      : 'bg-indigo-50 text-indigo-700 border-indigo-300 hover:bg-indigo-100'
+                  }`}
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  disabled={isLocked || !customer.trim()}
+                  onClick={handleClickDeleteCustomer}
+                  title={
+                    matchingBranches.length > 0
+                      ? `Supprimer « ${customer.trim()} » de la liste des customers`
+                      : 'Effacer le customer saisi'
+                  }
+                  aria-label="Supprimer le customer"
+                  className="h-[38px] w-[38px] shrink-0 inline-flex items-center justify-center rounded-lg border border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 disabled:opacity-40 transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
               <datalist id="customer-suggestions">
                 {uniqueCustomers.map((c) => (
                   <option key={c} value={c} />
@@ -337,6 +501,223 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
               </div>
             </div>
           </div>
+
+          {customerActionNotice && (
+            <div className="px-3 py-2 text-xs font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg">
+              {customerActionNotice}
+            </div>
+          )}
+
+          {confirmDeleteCustomer && (
+            <div className="p-3 bg-rose-50 border border-rose-300 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <span className="text-xs font-medium text-rose-900">
+                Supprimer « {customer.trim()} » ({matchingBranches.length} rattachement
+                {matchingBranches.length > 1 ? 's' : ''}) de la liste des customers ?
+              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={customerActionBusy}
+                  onClick={() => setConfirmDeleteCustomer(false)}
+                  className="px-2.5 py-1 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded hover:bg-slate-50 cursor-pointer"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="button"
+                  disabled={customerActionBusy}
+                  onClick={handleConfirmDeleteCustomer}
+                  className="px-2.5 py-1 text-xs font-semibold text-white bg-rose-600 rounded hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
+                >
+                  {customerActionBusy ? 'Suppression...' : 'Confirmer'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {showAddCustomer && (
+            <div className="p-3.5 bg-indigo-50/70 border border-indigo-200 rounded-lg space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-indigo-950">
+                  Ajouter un nouveau Customer à la base
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowAddCustomer(false)}
+                  aria-label="Fermer l'ajout de customer"
+                  className="p-1 text-slate-500 hover:text-slate-900 rounded cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                    Nom du Customer *
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={FIELD_LIMITS.customer}
+                    value={newCustName}
+                    onChange={(e) => setNewCustName(e.target.value)}
+                    placeholder="ex: Celio Mens + Ladies"
+                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                    Customer Mens
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={FIELD_LIMITS.customerMens}
+                    value={newCustMens}
+                    onChange={(e) => setNewCustMens(e.target.value)}
+                    placeholder="ex: Celio Mens"
+                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                    Customer Ladies
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={FIELD_LIMITS.customerLadies}
+                    value={newCustLadies}
+                    onChange={(e) => setNewCustLadies(e.target.value)}
+                    placeholder="ex: Celio Ladies"
+                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                    Sales Executive
+                  </label>
+                  <input
+                    type="text"
+                    list="quick-se-list"
+                    maxLength={FIELD_LIMITS.salesExecutive}
+                    value={newCustSe}
+                    onChange={(e) => setNewCustSe(e.target.value)}
+                    placeholder="ex: Zo"
+                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                    Merch. Manager
+                  </label>
+                  <input
+                    type="text"
+                    list="quick-mm-list"
+                    maxLength={FIELD_LIMITS.merchandisingManager}
+                    value={newCustMm}
+                    onChange={(e) => setNewCustMm(e.target.value)}
+                    placeholder="ex: Ravaka"
+                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                    Factorie
+                  </label>
+                  <input
+                    type="text"
+                    list="quick-fac-list"
+                    maxLength={FIELD_LIMITS.factory}
+                    value={newCustFactory}
+                    onChange={(e) => setNewCustFactory(e.target.value)}
+                    placeholder="ex: TANA"
+                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                    Merchandiser
+                  </label>
+                  <input
+                    type="text"
+                    list="quick-merch-list"
+                    maxLength={FIELD_LIMITS.merchandiser}
+                    value={newCustMerch}
+                    onChange={(e) => setNewCustMerch(e.target.value)}
+                    placeholder="ex: Nirilanto"
+                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                    Garment Tech
+                  </label>
+                  <input
+                    type="text"
+                    list="quick-gt-list"
+                    maxLength={FIELD_LIMITS.garmentTech}
+                    value={newCustGarmentTech}
+                    onChange={(e) => setNewCustGarmentTech(e.target.value)}
+                    placeholder="Optionnel"
+                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                    Pattern Tech
+                  </label>
+                  <input
+                    type="text"
+                    list="quick-pt-list"
+                    maxLength={FIELD_LIMITS.patternTech}
+                    value={newCustPatternTech}
+                    onChange={(e) => setNewCustPatternTech(e.target.value)}
+                    placeholder="Optionnel"
+                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                  />
+                </div>
+              </div>
+
+              <datalist id="quick-se-list">
+                {orgSuggestions.salesExecutives.map((v) => <option key={v} value={v} />)}
+              </datalist>
+              <datalist id="quick-mm-list">
+                {orgSuggestions.managers.map((v) => <option key={v} value={v} />)}
+              </datalist>
+              <datalist id="quick-fac-list">
+                {orgSuggestions.factories.map((v) => <option key={v} value={v} />)}
+              </datalist>
+              <datalist id="quick-merch-list">
+                {orgSuggestions.merchandisers.map((v) => <option key={v} value={v} />)}
+              </datalist>
+              <datalist id="quick-gt-list">
+                {orgSuggestions.garmentTechs.map((v) => <option key={v} value={v} />)}
+              </datalist>
+              <datalist id="quick-pt-list">
+                {orgSuggestions.patternTechs.map((v) => <option key={v} value={v} />)}
+              </datalist>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowAddCustomer(false)}
+                  className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 cursor-pointer"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="button"
+                  disabled={customerActionBusy}
+                  onClick={handleConfirmAddCustomer}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-indigo-700 rounded-md hover:bg-indigo-800 disabled:opacity-50 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  {customerActionBusy ? 'Ajout...' : 'Ajouter le customer'}
+                </button>
+              </div>
+            </div>
+          )}
 
           {matchingBranches.length > 1 && (
             <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2">

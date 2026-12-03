@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
-import { FIELD_LIMITS, OrgNode } from '../types/costOrd';
+import { FIELD_LIMITS, OrgNode, TechMember } from '../types/costOrd';
 
 interface OrgNodeModalProps {
   isOpen: boolean;
@@ -8,6 +8,7 @@ interface OrgNodeModalProps {
   onSave: (data: Omit<OrgNode, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   initialNode?: OrgNode | null;
   orgNodes: OrgNode[];
+  techMembers?: TechMember[];
 }
 
 export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
@@ -16,6 +17,7 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
   onSave,
   initialNode,
   orgNodes,
+  techMembers = [],
 }) => {
   const [salesManager, setSalesManager] = useState('');
   const [salesExecutive, setSalesExecutive] = useState('');
@@ -23,6 +25,10 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
   const [factory, setFactory] = useState('TANA');
   const [merchandiser, setMerchandiser] = useState('');
   const [customer, setCustomer] = useState('');
+  const [customerMens, setCustomerMens] = useState('');
+  const [customerLadies, setCustomerLadies] = useState('');
+  const [garmentTech, setGarmentTech] = useState('');
+  const [patternTech, setPatternTech] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -36,6 +42,10 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
       setFactory(initialNode.factory);
       setMerchandiser(initialNode.merchandiser);
       setCustomer(initialNode.customer);
+      setCustomerMens(initialNode.customerMens || '');
+      setCustomerLadies(initialNode.customerLadies || '');
+      setGarmentTech(initialNode.garmentTech || '');
+      setPatternTech(initialNode.patternTech || '');
     } else {
       setSalesManager('');
       setSalesExecutive('');
@@ -43,19 +53,34 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
       setFactory('TANA');
       setMerchandiser('');
       setCustomer('');
+      setCustomerMens('');
+      setCustomerLadies('');
+      setGarmentTech('');
+      setPatternTech('');
     }
   }, [isOpen, initialNode]);
 
   const suggestions = useMemo(() => {
-    const uniq = (arr: string[]) => Array.from(new Set(arr.filter(Boolean))).sort((a, b) => a.localeCompare(b, 'fr'));
+    const uniq = (arr: (string | undefined)[]) =>
+      Array.from(new Set(arr.map((v) => (v || '').trim()).filter(Boolean))).sort((a, b) =>
+        a.localeCompare(b, 'fr')
+      );
     return {
       salesManagers: uniq(orgNodes.map((n) => n.salesManager)),
       salesExecutives: uniq(orgNodes.map((n) => n.salesExecutive)),
       managers: uniq(orgNodes.map((n) => n.merchandisingManager)),
       factories: uniq(['TANA', 'ABE', 'MRU', ...orgNodes.map((n) => n.factory)]),
       merchandisers: uniq(orgNodes.map((n) => n.merchandiser)),
+      garmentTechs: uniq([
+        ...techMembers.filter((t) => t.roleType === 'garmentTech').map((t) => t.name),
+        ...orgNodes.map((n) => n.garmentTech),
+      ]),
+      patternTechs: uniq([
+        ...techMembers.filter((t) => t.roleType === 'patternTech').map((t) => t.name),
+        ...orgNodes.map((n) => n.patternTech),
+      ]),
     };
-  }, [orgNodes]);
+  }, [orgNodes, techMembers]);
 
   if (!isOpen) return null;
 
@@ -63,7 +88,13 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
     e.preventDefault();
     setErrorMsg('');
 
-    if (!salesExecutive.trim() || !merchandisingManager.trim() || !factory.trim() || !merchandiser.trim() || !customer.trim()) {
+    if (
+      !salesExecutive.trim() ||
+      !merchandisingManager.trim() ||
+      !factory.trim() ||
+      !merchandiser.trim() ||
+      !customer.trim()
+    ) {
       setErrorMsg('Veuillez remplir tous les champs obligatoires de la lignée.');
       return;
     }
@@ -77,6 +108,10 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
         factory: factory.trim().toUpperCase().slice(0, FIELD_LIMITS.factory),
         merchandiser: merchandiser.trim().slice(0, FIELD_LIMITS.merchandiser),
         customer: customer.trim().slice(0, FIELD_LIMITS.customer),
+        customerMens: customerMens.trim().slice(0, FIELD_LIMITS.customerMens),
+        customerLadies: customerLadies.trim().slice(0, FIELD_LIMITS.customerLadies),
+        garmentTech: garmentTech.trim().slice(0, FIELD_LIMITS.garmentTech),
+        patternTech: patternTech.trim().slice(0, FIELD_LIMITS.patternTech),
       });
       onClose();
     } catch (err) {
@@ -87,12 +122,12 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-[2px] p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-[2px] p-4 overflow-y-auto">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="org-modal-title"
-        className="bg-white border border-slate-200 rounded-xl w-full max-w-lg overflow-hidden"
+        className="bg-white border border-slate-200 rounded-xl w-full max-w-xl overflow-hidden my-6 shadow-xl"
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
           <div>
@@ -100,7 +135,7 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
               {initialNode ? 'Modifier le rattachement' : 'Ajouter un rattachement généalogique'}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Reliez un Customer à son Merchandiser, Factorie, Merchandising Manager et Sales Executive.
+              Reliez un Customer (Mens / Ladies) à son Merchandiser, Garment Tech, Pattern Tech, Factorie et Sales Executive.
             </p>
           </div>
           <button
@@ -113,7 +148,7 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
           {errorMsg && (
             <div className="p-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg">
               {errorMsg}
@@ -197,38 +232,106 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1.5">
-              Merchandiser <span className="text-red-600">*</span>
-            </label>
-            <input
-              type="text"
-              required
-              list="merch-list"
-              maxLength={FIELD_LIMITS.merchandiser}
-              value={merchandiser}
-              onChange={(e) => setMerchandiser(e.target.value)}
-              placeholder="ex: Nirilanto"
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-slate-900"
-            />
-            <datalist id="merch-list">
-              {suggestions.merchandisers.map((v) => <option key={v} value={v} />)}
-            </datalist>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Merchandiser <span className="text-red-600">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                list="merch-list"
+                maxLength={FIELD_LIMITS.merchandiser}
+                value={merchandiser}
+                onChange={(e) => setMerchandiser(e.target.value)}
+                placeholder="ex: Nirilanto"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-slate-900"
+              />
+              <datalist id="merch-list">
+                {suggestions.merchandisers.map((v) => <option key={v} value={v} />)}
+              </datalist>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Customer <span className="text-red-600">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={FIELD_LIMITS.customer}
+                value={customer}
+                onChange={(e) => setCustomer(e.target.value)}
+                placeholder="ex: Uniq Mens + Ladies"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-slate-900"
+              />
+            </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1.5">
-              Customer <span className="text-red-600">*</span>
-            </label>
-            <input
-              type="text"
-              required
-              maxLength={FIELD_LIMITS.customer}
-              value={customer}
-              onChange={(e) => setCustomer(e.target.value)}
-              placeholder="ex: Uniq Mens + Ladies"
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-slate-900"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-200">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Customer Mens
+              </label>
+              <input
+                type="text"
+                maxLength={FIELD_LIMITS.customerMens}
+                value={customerMens}
+                onChange={(e) => setCustomerMens(e.target.value)}
+                placeholder="ex: Uniq Mens"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Customer Ladies
+              </label>
+              <input
+                type="text"
+                maxLength={FIELD_LIMITS.customerLadies}
+                value={customerLadies}
+                onChange={(e) => setCustomerLadies(e.target.value)}
+                placeholder="ex: Uniq Ladies"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Garment Tech
+              </label>
+              <input
+                type="text"
+                list="gt-list"
+                maxLength={FIELD_LIMITS.garmentTech}
+                value={garmentTech}
+                onChange={(e) => setGarmentTech(e.target.value)}
+                placeholder="Sélectionner ou saisir..."
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-slate-900"
+              />
+              <datalist id="gt-list">
+                {suggestions.garmentTechs.map((v) => <option key={v} value={v} />)}
+              </datalist>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Pattern Tech
+              </label>
+              <input
+                type="text"
+                list="pt-list"
+                maxLength={FIELD_LIMITS.patternTech}
+                value={patternTech}
+                onChange={(e) => setPatternTech(e.target.value)}
+                placeholder="Sélectionner ou saisir..."
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-slate-900"
+              />
+              <datalist id="pt-list">
+                {suggestions.patternTechs.map((v) => <option key={v} value={v} />)}
+              </datalist>
+            </div>
           </div>
 
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
