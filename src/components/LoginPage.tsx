@@ -50,14 +50,22 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [needsEmailProviderSetup, setNeedsEmailProviderSetup] = useState(false);
   const [logoImgError, setLogoImgError] = useState(false);
   const [bannerImgError, setBannerImgError] = useState(false);
 
   const isClaimOrRegister = backendAvailable ? !configured : firebaseSignUpMode;
 
+  const isOperationNotAllowed = (err: unknown): boolean =>
+    typeof err === 'object' &&
+    err !== null &&
+    'code' in err &&
+    String((err as { code?: unknown }).code) === 'auth/operation-not-allowed';
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
+    setNeedsEmailProviderSetup(false);
 
     const cleanEmail = email.trim();
     if (!cleanEmail || !password) {
@@ -109,6 +117,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               );
               return;
             }
+            if (isOperationNotAllowed(fbErr)) setNeedsEmailProviderSetup(true);
             setErrorMsg(mapFirebaseAuthError(fbErr));
             return;
           }
@@ -125,6 +134,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         await signInWithEmail(cleanEmail, password);
       }
     } catch (err) {
+      if (isOperationNotAllowed(err)) setNeedsEmailProviderSetup(true);
       setErrorMsg(
         backendAvailable
           ? 'Impossible de joindre le serveur d’authentification.'
@@ -227,9 +237,34 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           {displayError && (
             <div
               role="alert"
-              className="mb-4 p-2.5 text-xs font-medium text-rose-800 bg-rose-50 border border-rose-200 rounded-lg leading-relaxed"
+              className="mb-4 p-3 text-xs font-medium text-rose-900 bg-rose-50 border border-rose-200 rounded-lg leading-relaxed space-y-2"
             >
-              {displayError}
+              <p>{displayError}</p>
+              {needsEmailProviderSetup && (
+                <div className="pt-1.5 border-t border-rose-200 space-y-1 text-[11px] text-rose-800 font-normal">
+                  <p className="font-semibold">Étapes d’activation (10 secondes) :</p>
+                  <ol className="list-decimal list-inside space-y-0.5">
+                    <li>
+                      Ouvrez{' '}
+                      <a
+                        href="https://console.firebase.google.com/project/useful-upgrade-sn56p/authentication/providers"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold underline text-indigo-700 hover:text-indigo-900"
+                      >
+                        Firebase Console → Sign-in method
+                      </a>
+                      .
+                    </li>
+                    <li>
+                      Cliquez sur <strong>Ajouter un fournisseur → E-mail/Mot de passe → Activer</strong>.
+                    </li>
+                    <li>
+                      Cliquez ensuite sur « Première connexion sur cet hébergement ? Créer votre accès » ci-dessous, ou connectez-vous via <strong>Connexion Google</strong>.
+                    </li>
+                  </ol>
+                </div>
+              )}
             </div>
           )}
 
