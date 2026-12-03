@@ -1095,37 +1095,19 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Style <span className="text-red-600">*</span>
-              </label>
-              <input
-                type="text"
-                required
-                disabled={isLocked}
-                maxLength={FIELD_LIMITS.style}
-                placeholder="ex: KWAY 244, Arneta Shirt"
-                value={style}
-                onChange={(e) => setStyle(e.target.value)}
-                className="w-full h-[34px] px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
-              />
-            </div>
-
-            <CrudComboField
-              label="Couleur"
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Style <span className="text-red-600">*</span>
+            </label>
+            <input
+              type="text"
+              required
               disabled={isLocked}
-              value={color}
-              onChange={setColor}
-              suggestions={orgSuggestions.colors}
-              datalistId="entry-color-suggestions"
-              maxLength={FIELD_LIMITS.color}
-              placeholder="ex: Navy, Ecru"
-              onAddItem={async (name) => updateCustomList('colors', 'add', name)}
-              onEditItem={async (oldName, newName) =>
-                updateCustomList('colors', 'edit', newName, oldName)
-              }
-              onDeleteItem={async (name) => updateCustomList('colors', 'delete', name)}
+              maxLength={FIELD_LIMITS.style}
+              placeholder="ex: KWAY 244, Arneta Shirt"
+              value={style}
+              onChange={(e) => setStyle(e.target.value)}
+              className="w-full h-[34px] px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
             />
           </div>
 

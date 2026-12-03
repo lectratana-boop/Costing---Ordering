@@ -128,9 +128,6 @@ export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
         >
           {entry.style}
         </td>
-        <td className="py-0.5 px-1.5 text-[13px] text-slate-700 whitespace-nowrap max-w-[75px] truncate border-r border-slate-200">
-          {entry.color || '—'}
-        </td>
         <td
           className={`py-0.5 px-1.5 text-[13px] whitespace-nowrap border-r border-slate-200 font-semibold ${
             entry.entryType === 'Costing'
@@ -249,7 +246,6 @@ export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
         <th className="py-1 px-1.5 whitespace-nowrap border-r border-slate-200">Customer</th>
         <th className="py-1 px-1.5 whitespace-nowrap border-r border-slate-200">Lignée</th>
         <th className="py-1 px-1.5 whitespace-nowrap border-r border-slate-200">Style</th>
-        <th className="py-1 px-1.5 whitespace-nowrap border-r border-slate-200">Couleur</th>
         <th className="py-1 px-1.5 whitespace-nowrap border-r border-slate-200">Type</th>
         <th className="py-1 px-1.5 whitespace-nowrap border-r border-slate-200">Statut</th>
         <th className="py-1 px-1.5 text-right whitespace-nowrap border-r border-slate-200">CU</th>

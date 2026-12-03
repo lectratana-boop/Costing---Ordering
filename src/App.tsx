@@ -22,6 +22,7 @@ import {
   Menu,
   Palette,
   Plus,
+  ShieldCheck,
   Table2,
   X,
 } from 'lucide-react';
@@ -64,6 +65,7 @@ import { TeamFactorySummary } from './components/TeamFactorySummary';
 import { EntryFormModal } from './components/EntryFormModal';
 import { EditableOrgField, OrgNodeModal } from './components/OrgNodeModal';
 import { TechListsModal } from './components/TechListsModal';
+import { LoginPage } from './components/LoginPage';
 
 const LOCAL_ENTRIES_KEY = 'cost_ord_preview_entries_v2';
 const LOCAL_ORG_KEY = 'cost_ord_preview_org_v3';
@@ -90,7 +92,7 @@ function loadLocal<T>(key: string, fallback: () => T): T {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('database');
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [designTheme, setDesignTheme] = useState<DesignTheme>(() => {
     try {
       const saved = localStorage.getItem('cost_ord_theme_3d');
@@ -103,6 +105,11 @@ export default function App() {
 
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [appAuthToken, setAppAuthToken] = useState<string | null>(null);
+  const [appAuthEmail, setAppAuthEmail] = useState<string | null>(null);
+  const [authConfigured, setAuthConfigured] = useState<boolean>(true);
+  const [checkingSession, setCheckingSession] = useState<boolean>(true);
+  const [logoImgError, setLogoImgError] = useState(false);
   const [loadingData, setLoadingData] = useState(false);
   const [authError, setAuthError] = useState('');
   const [toastMsg, setToastMsg] = useState('');
@@ -211,7 +218,7 @@ export default function App() {
   });
 
   const isAdmin = Boolean(
-    user && user.email === ADMIN_EMAIL && user.emailVerified
+    (user && user.email === ADMIN_EMAIL && user.emailVerified) || appAuthToken
   );
 
   const entries = user ? cloudEntries : localEntries;
@@ -292,7 +299,6 @@ export default function App() {
         return (
           normalizeText(entry.customer).includes(q) ||
           normalizeText(entry.style).includes(q) ||
-          normalizeText(entry.color).includes(q) ||
           normalizeText(entry.fabricType).includes(q) ||
           normalizeText(entry.season).includes(q) ||
           normalizeText(entry.salesExecutive).includes(q) ||
@@ -374,7 +380,6 @@ export default function App() {
       'Saison',
       'Customer',
       'Style',
-      'Couleur',
       'Costing / Ordering',
       'Statut',
       'CU',
@@ -400,7 +405,6 @@ export default function App() {
         e.season,
         e.customer,
         e.style,
-        e.color,
         e.entryType,
         e.status,
         e.cu,
@@ -432,6 +436,29 @@ export default function App() {
 
   useEffect(() => {
     testConnection();
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/auth/status');
+        if (res.ok) {
+          const data = (await res.json()) as {
+            configured?: boolean;
+          };
+          if (!cancelled) {
+            setAuthConfigured(Boolean(data.configured));
+          }
+        }
+      } catch {
+        // ignore network error during initial status probe
+      } finally {
+        if (!cancelled) {
+          setCheckingSession(false);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -777,7 +804,22 @@ export default function App() {
   };
 
   const handleSignOut = async () => {
-    await signOutUser();
+    if (appAuthToken) {
+      try {
+        await fetch('/api/auth/logout', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${appAuthToken}` },
+        });
+      } catch {
+        // ignore network failure during token revocation
+      }
+      setAppAuthToken(null);
+      setAppAuthEmail(null);
+    }
+    if (user) {
+      await signOutUser();
+    }
+    setSidebarOpen(false);
     showToast('Déconnecté.');
   };
 
@@ -1570,31 +1612,82 @@ export default function App() {
     return 'Synthèse par Factorie & Sales Executive';
   }, [activeTab]);
 
+  const isAuthenticated = Boolean(appAuthToken || user);
+
+  if (checkingSession || !authReady) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6">
+        <div className="bg-white border border-slate-300 rounded-2xl px-6 py-5 flex items-center gap-3 surface-3d">
+          <img
+            src="/src/assets/images/cost_ord_logo_1796287757286.jpg"
+            alt="Logo Cost - Ord"
+            referrerPolicy="no-referrer"
+            className="w-10 h-10 rounded-lg object-cover border border-slate-300"
+          />
+          <div className="text-sm font-semibold text-slate-800">Chargement de Cost - Ord...</div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <LoginPage
+        configured={authConfigured}
+        onAuthenticated={({ token, email }) => {
+          setAppAuthToken(token);
+          setAppAuthEmail(email);
+          setAuthConfigured(true);
+          setAuthError('');
+          showToast('Connexion réussie.');
+        }}
+        onGoogleSignIn={handleSignIn}
+        externalError={authError}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen text-slate-900 flex">
-      {/* Mobile Sidebar Backdrop */}
-      {mobileMenuOpen && (
+      {/* Collapsible Sidebar Backdrop (hidden by default on all screens, opens on click) */}
+      {sidebarOpen && (
         <div
-          className="fixed inset-0 z-40 bg-slate-900/40 lg:hidden"
-          onClick={() => setMobileMenuOpen(false)}
+          className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-[1px]"
+          onClick={() => setSidebarOpen(false)}
         />
       )}
 
-      {/* Left Sidebar Navigation + Embedded Controls (264px, 3D Pastel Light) */}
+      {/* Left Sidebar Navigation + Embedded Controls (Hidden by default; shown on click) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-[264px] shrink-0 sidebar-3d-bg border-r border-slate-300 shadow-[4px_0_18px_-8px_rgba(15,23,42,0.12)] flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 ${
-          mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+        aria-hidden={!sidebarOpen}
+        className={`fixed inset-y-0 left-0 z-50 w-[272px] shrink-0 sidebar-3d-bg border-r border-slate-300 shadow-[6px_0_24px_-8px_rgba(15,23,42,0.22)] flex flex-col transition-transform duration-200 ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full pointer-events-none'
         }`}
       >
-        <div className="h-12 px-4 border-b border-slate-300/80 bg-white/60 backdrop-blur-xs flex items-center justify-between shrink-0">
-          <span className="font-display text-base font-bold tracking-tight text-slate-900 whitespace-nowrap">
-            Cost - Ord
-          </span>
+        <div className="h-12 px-3.5 border-b border-slate-300/80 bg-white/75 backdrop-blur-xs flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            {!logoImgError ? (
+              <img
+                src="/src/assets/images/cost_ord_logo_1796287757286.jpg"
+                alt="Logo 3D Cost - Ord"
+                referrerPolicy="no-referrer"
+                onError={() => setLogoImgError(true)}
+                className="w-7 h-7 rounded-md object-cover border border-slate-300 shrink-0 bg-white"
+              />
+            ) : (
+              <div className="w-7 h-7 rounded-md bg-indigo-700 text-white text-[10px] font-bold flex items-center justify-center shrink-0">
+                C-O
+              </div>
+            )}
+            <span className="font-display text-base font-bold tracking-tight text-slate-900 whitespace-nowrap">
+              Cost - Ord
+            </span>
+          </div>
           <button
             type="button"
-            onClick={() => setMobileMenuOpen(false)}
-            aria-label="Fermer le menu"
-            className="p-1 text-slate-600 hover:text-slate-900 lg:hidden cursor-pointer"
+            onClick={() => setSidebarOpen(false)}
+            aria-label="Masquer le panneau"
+            className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -1611,7 +1704,7 @@ export default function App() {
                   type="button"
                   onClick={() => {
                     setActiveTab(item.id);
-                    setMobileMenuOpen(false);
+                    setSidebarOpen(false);
                   }}
                   className={`w-full flex items-center gap-2.5 px-3 py-1.5 text-xs font-medium rounded-lg cursor-pointer whitespace-nowrap ${
                     active
@@ -1626,7 +1719,7 @@ export default function App() {
             })}
           </nav>
 
-          {/* KPIs + Filters + CSV Export moved to Left Sidebar */}
+          {/* KPIs + Filters + CSV Export inside Left Sidebar */}
           {activeTab === 'database' && (
             <SidebarDatabaseControls
               filters={dbFilters}
@@ -1681,12 +1774,16 @@ export default function App() {
             </div>
           </div>
 
-          {user ? (
-            <div className="bg-white border border-slate-300 rounded-lg p-2 flex items-center justify-between gap-2 surface-3d-sm">
+          <div className="bg-white border border-slate-300 rounded-lg p-2 space-y-2 surface-3d-sm">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 min-w-0">
-                <Cloud className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                {user ? (
+                  <Cloud className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                ) : (
+                  <ShieldCheck className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                )}
                 <span className="text-[11px] font-medium text-slate-900 truncate">
-                  {user.displayName || user.email}
+                  {user?.displayName || user?.email || appAuthEmail}
                 </span>
               </div>
               <button
@@ -1694,16 +1791,13 @@ export default function App() {
                 onClick={handleSignOut}
                 title="Déconnexion"
                 aria-label="Déconnexion"
-                className="p-1.5 text-slate-700 bg-slate-50 border border-slate-300 rounded hover:bg-white cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded hover:bg-rose-100 cursor-pointer shrink-0"
               >
                 <LogOut className="w-3 h-3" />
+                <span>Quitter</span>
               </button>
             </div>
-          ) : (
-            <div className="bg-white border border-slate-300 rounded-lg p-2 space-y-1.5 surface-3d-sm">
-              <div className="text-[10px] text-slate-600 leading-snug">
-                Aperçu local (62 lignées). Connectez-vous pour synchroniser :
-              </div>
+            {!user && (
               <button
                 type="button"
                 onClick={handleSignIn}
@@ -1712,26 +1806,42 @@ export default function App() {
                 <LogIn className="w-3 h-3" />
                 Synchroniser Google
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </aside>
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Compact Top Header Bar */}
-        <header className="h-12 bg-white/90 backdrop-blur-xs border-b border-slate-300 px-3 lg:px-5 flex items-center justify-between gap-4 sticky top-0 z-30 shadow-[0_3px_10px_-6px_rgba(15,23,42,0.1)]">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="h-12 bg-white/90 backdrop-blur-xs border-b border-slate-300 px-3 lg:px-5 flex items-center justify-between gap-3 sticky top-0 z-30 shadow-[0_3px_10px_-6px_rgba(15,23,42,0.1)]">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Ouvrir le menu"
-              className="p-1.5 -ml-1 text-slate-600 hover:text-slate-900 lg:hidden cursor-pointer"
+              onClick={() => setSidebarOpen((prev) => !prev)}
+              aria-label={sidebarOpen ? 'Masquer le panneau latéral' : 'Afficher le panneau latéral'}
+              aria-expanded={sidebarOpen}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-300 rounded-lg hover:bg-white hover:text-slate-900 btn-3d-light cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Menu className="w-5 h-5" />
+              <Menu className="w-4 h-4" />
+              <span className="hidden sm:inline">Menu</span>
             </button>
+
             <div className="flex items-center gap-2 text-xs min-w-0">
-              <span className="text-slate-500 hidden sm:inline whitespace-nowrap">
+              {!logoImgError ? (
+                <img
+                  src="/src/assets/images/cost_ord_logo_1796287757286.jpg"
+                  alt="Logo 3D Cost - Ord"
+                  referrerPolicy="no-referrer"
+                  onError={() => setLogoImgError(true)}
+                  className="w-7 h-7 rounded-md object-cover border border-slate-300 shrink-0 bg-white"
+                />
+              ) : (
+                <div className="w-7 h-7 rounded-md bg-indigo-700 text-white text-[10px] font-bold flex items-center justify-center shrink-0">
+                  C-O
+                </div>
+              )}
+              <span className="font-display font-bold text-slate-900 hidden sm:inline whitespace-nowrap">
                 Cost - Ord
               </span>
               <span className="text-slate-300 hidden sm:inline">/</span>
@@ -1745,10 +1855,20 @@ export default function App() {
             <button
               type="button"
               onClick={() => openNewEntryModal()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-indigo-700 rounded-lg hover:bg-indigo-800 btn-3d cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-indigo-700 rounded-lg hover:bg-indigo-800 btn-3d cursor-pointer whitespace-nowrap shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
-              Nouvelle entrée
+              <span>Nouvelle entrée</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              title="Déconnexion"
+              aria-label="Déconnexion"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Déconnexion</span>
             </button>
           </div>
         </header>
