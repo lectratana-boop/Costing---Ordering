@@ -1,15 +1,44 @@
 import React, { useState } from 'react';
-import { Eye, EyeOff, Lock, LogIn, Mail, ShieldCheck } from 'lucide-react';
+import { Eye, EyeOff, Lock, LogIn, Mail, ShieldCheck, UserPlus } from 'lucide-react';
+import { registerWithEmail, signInWithEmail } from '../firebase';
 
 interface LoginPageProps {
   configured: boolean;
+  backendAvailable: boolean;
   onAuthenticated: (session: { token: string; email: string }) => void;
   onGoogleSignIn: () => Promise<void>;
   externalError?: string;
 }
 
+function mapFirebaseAuthError(err: unknown): string {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code)
+      : '';
+
+  switch (code) {
+    case 'auth/operation-not-allowed':
+      return 'La connexion par E-mail/Mot de passe n’est pas encore activée dans Firebase Console (Authentication → Sign-in method → E-mail/Mot de passe). Utilisez « Connexion Google » ci-dessous ou activez ce fournisseur.';
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'E-mail ou mot de passe incorrect. Si aucun compte e-mail n’a encore été créé sur cet hébergement, passez en mode « Créer un compte » ou utilisez « Connexion Google ».';
+    case 'auth/email-already-in-use':
+      return 'Un compte existe déjà avec cette adresse e-mail. Passez en mode « Connexion ».';
+    case 'auth/weak-password':
+      return 'Le mot de passe doit contenir au moins 6 caractères.';
+    case 'auth/invalid-email':
+      return 'Adresse e-mail invalide.';
+    case 'auth/too-many-requests':
+      return 'Trop de tentatives. Patientez quelques instants avant de réessayer.';
+    default:
+      return err instanceof Error ? err.message : 'Échec de l’authentification Firebase.';
+  }
+}
+
 export const LoginPage: React.FC<LoginPageProps> = ({
   configured,
+  backendAvailable,
   onAuthenticated,
   onGoogleSignIn,
   externalError = '',
@@ -17,11 +46,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [firebaseSignUpMode, setFirebaseSignUpMode] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [logoImgError, setLogoImgError] = useState(false);
   const [bannerImgError, setBannerImgError] = useState(false);
+
+  const isClaimOrRegister = backendAvailable ? !configured : firebaseSignUpMode;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,34 +65,71 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       return;
     }
 
-    if (!configured && password !== confirmPassword) {
+    if (isClaimOrRegister && password !== confirmPassword) {
       setErrorMsg('Les deux mots de passe ne correspondent pas.');
       return;
     }
 
     setSubmitting(true);
     try {
-      const endpoint = configured ? '/api/auth/login' : '/api/auth/claim';
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: cleanEmail, password }),
-      });
+      if (backendAvailable) {
+        const endpoint = configured ? '/api/auth/login' : '/api/auth/claim';
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: cleanEmail, password }),
+        });
 
-      const data = (await res.json().catch(() => ({}))) as {
-        token?: string;
-        email?: string;
-        error?: string;
-      };
+        const contentType = res.headers.get('content-type') || '';
+        const isJson = contentType.includes('application/json');
+        const data = isJson
+          ? ((await res.json().catch(() => ({}))) as {
+              token?: string;
+              email?: string;
+              error?: string;
+            })
+          : {};
 
-      if (!res.ok || !data.token || !data.email) {
-        setErrorMsg(data.error || 'Échec de l’authentification.');
+        if (res.ok && data.token && data.email) {
+          onAuthenticated({ token: data.token, email: data.email });
+          return;
+        }
+
+        // Fallback to Firebase Auth if server endpoint is unavailable or user uses a Firebase Email/Password account
+        if (!isJson || res.status === 404 || res.status === 405 || res.status === 401) {
+          try {
+            await signInWithEmail(cleanEmail, password);
+            return;
+          } catch (fbErr) {
+            if (isJson && data.error) {
+              setErrorMsg(
+                res.status === 401
+                  ? `${data.error} Vérifiez les variables ADMIN_EMAIL / ADMIN_PASSCODE dans Settings → Secrets, ou utilisez « Connexion Google ».`
+                  : data.error
+              );
+              return;
+            }
+            setErrorMsg(mapFirebaseAuthError(fbErr));
+            return;
+          }
+        }
+
+        setErrorMsg(data.error || `Erreur serveur (${res.status}) lors de l’authentification.`);
         return;
       }
 
-      onAuthenticated({ token: data.token, email: data.email });
-    } catch {
-      setErrorMsg('Impossible de joindre le serveur d’authentification.');
+      // Static / Serverless deployment (e.g. Vercel / static dist): authenticate via Firebase Auth
+      if (firebaseSignUpMode) {
+        await registerWithEmail(cleanEmail, password);
+      } else {
+        await signInWithEmail(cleanEmail, password);
+      }
+    } catch (err) {
+      setErrorMsg(
+        backendAvailable
+          ? 'Impossible de joindre le serveur d’authentification.'
+          : mapFirebaseAuthError(err)
+      );
     } finally {
       setSubmitting(false);
     }
@@ -126,25 +195,39 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
         {/* Right Auth Card */}
         <div className="md:col-span-6 p-6 sm:p-8 flex flex-col justify-center bg-white">
-          <div className="space-y-1.5 mb-6">
+          <div className="space-y-1.5 mb-5">
             <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700">
               <ShieldCheck className="w-4 h-4" />
-              <span>{configured ? 'Accès sécurisé' : 'Initialisation administrateur'}</span>
+              <span>
+                {!backendAvailable
+                  ? firebaseSignUpMode
+                    ? 'Création de compte'
+                    : 'Accès sécurisé Firebase'
+                  : configured
+                  ? 'Accès sécurisé'
+                  : 'Initialisation administrateur'}
+              </span>
             </div>
             <h1 className="font-display text-xl font-bold text-slate-900 tracking-tight">
-              {configured ? 'Connexion à Cost - Ord' : 'Configurer l’accès Administrateur'}
+              {!backendAvailable
+                ? firebaseSignUpMode
+                  ? 'Créer votre accès Cost - Ord'
+                  : 'Connexion à Cost - Ord'
+                : configured
+                ? 'Connexion à Cost - Ord'
+                : 'Configurer l’accès Administrateur'}
             </h1>
             <p className="text-xs text-slate-500">
-              {configured
-                ? 'Entrez vos identifiants pour accéder au suivi quotidien.'
-                : 'Définissez votre e-mail et mot de passe administrateur pour verrouiller l’application.'}
+              {isClaimOrRegister
+                ? 'Définissez votre e-mail et mot de passe pour accéder à l’application.'
+                : 'Entrez vos identifiants pour accéder au suivi quotidien.'}
             </p>
           </div>
 
           {displayError && (
             <div
               role="alert"
-              className="mb-4 p-2.5 text-xs font-medium text-rose-800 bg-rose-50 border border-rose-200 rounded-lg"
+              className="mb-4 p-2.5 text-xs font-medium text-rose-800 bg-rose-50 border border-rose-200 rounded-lg leading-relaxed"
             >
               {displayError}
             </div>
@@ -186,8 +269,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   required
-                  autoComplete={configured ? 'current-password' : 'new-password'}
-                  minLength={configured ? 1 : 8}
+                  autoComplete={isClaimOrRegister ? 'new-password' : 'current-password'}
+                  minLength={isClaimOrRegister ? 6 : 1}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
@@ -206,7 +289,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               </div>
             </div>
 
-            {!configured && (
+            {isClaimOrRegister && (
               <div>
                 <label
                   htmlFor="login-password-confirm"
@@ -220,7 +303,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     id="login-password-confirm"
                     type={showPassword ? 'text' : 'password'}
                     required
-                    minLength={8}
+                    minLength={6}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="••••••••"
@@ -235,16 +318,35 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               disabled={submitting}
               className="w-full h-10 inline-flex items-center justify-center gap-2 px-4 text-sm font-semibold text-white bg-indigo-700 rounded-lg hover:bg-indigo-800 btn-3d disabled:opacity-60 transition-colors cursor-pointer"
             >
-              <LogIn className="w-4 h-4" />
+              {isClaimOrRegister ? <UserPlus className="w-4 h-4" /> : <LogIn className="w-4 h-4" />}
               <span>
                 {submitting
                   ? 'Vérification...'
-                  : configured
-                  ? 'Se connecter'
-                  : 'Créer l’accès admin'}
+                  : isClaimOrRegister
+                  ? backendAvailable
+                    ? 'Créer l’accès admin'
+                    : 'Créer le compte'
+                  : 'Se connecter'}
               </span>
             </button>
           </form>
+
+          {!backendAvailable && (
+            <div className="mt-3 text-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setErrorMsg('');
+                  setFirebaseSignUpMode((prev) => !prev);
+                }}
+                className="text-xs font-medium text-indigo-700 hover:underline cursor-pointer"
+              >
+                {firebaseSignUpMode
+                  ? 'Déjà un compte ? Se connecter'
+                  : 'Première connexion sur cet hébergement ? Créer votre accès'}
+              </button>
+            </div>
+          )}
 
           <div className="mt-5 pt-4 border-t border-slate-200 space-y-2">
             <button

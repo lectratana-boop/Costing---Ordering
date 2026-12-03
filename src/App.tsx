@@ -108,6 +108,7 @@ export default function App() {
   const [appAuthToken, setAppAuthToken] = useState<string | null>(null);
   const [appAuthEmail, setAppAuthEmail] = useState<string | null>(null);
   const [authConfigured, setAuthConfigured] = useState<boolean>(true);
+  const [backendAvailable, setBackendAvailable] = useState<boolean>(false);
   const [checkingSession, setCheckingSession] = useState<boolean>(true);
   const [logoImgError, setLogoImgError] = useState(false);
   const [loadingData, setLoadingData] = useState(false);
@@ -220,11 +221,12 @@ export default function App() {
   const isAdmin = Boolean(
     (user && user.email === ADMIN_EMAIL && user.emailVerified) || appAuthToken
   );
+  const canUseCloudDb = Boolean(user && user.emailVerified);
 
-  const entries = user ? cloudEntries : localEntries;
-  const orgNodes = user ? cloudOrgNodes : localOrgNodes;
-  const techMembers = user ? cloudTechMembers : localTechMembers;
-  const techRelations = user ? cloudTechRelations : localTechRelations;
+  const entries = canUseCloudDb ? cloudEntries : localEntries;
+  const orgNodes = canUseCloudDb ? cloudOrgNodes : localOrgNodes;
+  const techMembers = canUseCloudDb ? cloudTechMembers : localTechMembers;
+  const techRelations = canUseCloudDb ? cloudTechRelations : localTechRelations;
 
   const currentWeekStartIso = getCurrentWeekStartIso();
 
@@ -440,16 +442,22 @@ export default function App() {
     (async () => {
       try {
         const res = await fetch('/api/auth/status');
-        if (res.ok) {
+        const contentType = res.headers.get('content-type') || '';
+        if (res.ok && contentType.includes('application/json')) {
           const data = (await res.json()) as {
             configured?: boolean;
           };
           if (!cancelled) {
+            setBackendAvailable(true);
             setAuthConfigured(Boolean(data.configured));
           }
+        } else if (!cancelled) {
+          setBackendAvailable(false);
         }
       } catch {
-        // ignore network error during initial status probe
+        if (!cancelled) {
+          setBackendAvailable(false);
+        }
       } finally {
         if (!cancelled) {
           setCheckingSession(false);
@@ -518,6 +526,10 @@ export default function App() {
         return;
       }
 
+      if (!currentUser.emailVerified) {
+        return;
+      }
+
       // Ensure user profile & isolated private PII exist
       try {
         const userRef = doc(db, 'users', currentUser.uid);
@@ -554,9 +566,9 @@ export default function App() {
     return () => unsub();
   }, []);
 
-  // Live Firestore subscriptions when authenticated
+  // Live Firestore subscriptions when authenticated with verified email
   useEffect(() => {
-    if (!authReady || !user) return;
+    if (!authReady || !user || !user.emailVerified) return;
 
     setLoadingData(true);
     const adminAccess = user.email === ADMIN_EMAIL && user.emailVerified;
@@ -826,7 +838,7 @@ export default function App() {
   const handleSaveEntry = async (
     payload: Omit<CostOrdEntry, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>
   ) => {
-    if (!user) {
+    if (!canUseCloudDb || !user) {
       if (editingEntry) {
         setLocalEntries((prev) =>
           prev.map((e) => (e.id === editingEntry.id ? { ...e, ...payload } : e))
@@ -873,7 +885,7 @@ export default function App() {
   };
 
   const handleUpdateStatus = async (entry: CostOrdEntry, nextStatus: EntryStatus) => {
-    if (!user) {
+    if (!canUseCloudDb || !user) {
       setLocalEntries((prev) =>
         prev.map((e) => (e.id === entry.id ? { ...e, status: nextStatus } : e))
       );
@@ -902,7 +914,7 @@ export default function App() {
       status: 'En cours' as EntryStatus,
     };
 
-    if (!user) {
+    if (!canUseCloudDb || !user) {
       setLocalEntries((prev) => [
         { id: createSafeId('entry'), ownerId: 'local-preview', ...dupPayload },
         ...prev,
@@ -926,7 +938,7 @@ export default function App() {
   };
 
   const handleDeleteEntry = async (entry: CostOrdEntry) => {
-    if (!user) {
+    if (!canUseCloudDb || !user) {
       setLocalEntries((prev) => prev.filter((e) => e.id !== entry.id));
       showToast('Fiche supprimée.');
       return;
@@ -952,7 +964,7 @@ export default function App() {
       patternTech: payload.patternTech || '',
     };
 
-    if (!user) {
+    if (!canUseCloudDb || !user) {
       if (editingOrgNode) {
         setLocalOrgNodes((prev) =>
           prev.map((n) => (n.id === editingOrgNode.id ? { ...n, ...normalizedPayload } : n))
@@ -1007,7 +1019,7 @@ export default function App() {
       patternTech: payload.patternTech || '',
     };
 
-    if (!user) {
+    if (!canUseCloudDb || !user) {
       setLocalOrgNodes((prev) => [
         { id: createSafeId('org'), ownerId: 'local-preview', ...normalizedPayload },
         ...prev,
@@ -1043,7 +1055,7 @@ export default function App() {
       patternTech: payload.patternTech || '',
     };
 
-    if (!user) {
+    if (!canUseCloudDb || !user) {
       setLocalOrgNodes((prev) =>
         prev.map((n) => (n.id === nodeId ? { ...n, ...normalizedPayload } : n))
       );
@@ -1068,7 +1080,7 @@ export default function App() {
     const matches = orgNodes.filter((n) => normalizeText(n.customer) === norm);
     if (matches.length === 0) return 0;
 
-    if (!user) {
+    if (!canUseCloudDb || !user) {
       const ids = new Set(matches.map((m) => m.id));
       setLocalOrgNodes((prev) => prev.filter((n) => !ids.has(n.id)));
       showToast(`Customer « ${customerName} » supprimé.`);
@@ -1100,7 +1112,7 @@ export default function App() {
         normalizeText(t.name) === normalizeText(payload.name)
     );
 
-    if (!user) {
+    if (!canUseCloudDb || !user) {
       if (existing) {
         setLocalTechMembers((prev) =>
           prev.map((t) => (t.id === existing.id ? { ...t, ...payload } : t))
@@ -1158,7 +1170,7 @@ export default function App() {
 
     const shouldRename = oldNorm !== '' && oldNorm !== normalizeText(payload.name);
 
-    if (!user) {
+    if (!canUseCloudDb || !user) {
       if (matchingMember) {
         setLocalTechMembers((prev) =>
           prev.map((m) =>
@@ -1251,7 +1263,7 @@ export default function App() {
   };
 
   const handleDeleteTechMember = async (member: TechMember) => {
-    if (!user) {
+    if (!canUseCloudDb || !user) {
       setLocalTechMembers((prev) => prev.filter((t) => t.id !== member.id));
       showToast(`${member.name} supprimé.`);
       return;
@@ -1276,7 +1288,7 @@ export default function App() {
       (n) => normalizeText(n[roleType] || '') === norm
     );
 
-    if (!user) {
+    if (!canUseCloudDb || !user) {
       const memberIds = new Set(matchedMembers.map((m) => m.id));
       if (memberIds.size > 0) {
         setLocalTechMembers((prev) => prev.filter((t) => !memberIds.has(t.id)));
@@ -1341,7 +1353,7 @@ export default function App() {
         )
       : [];
 
-    if (!user) {
+    if (!canUseCloudDb || !user) {
       if (matchingNodes.length > 0) {
         setLocalOrgNodes((prev) =>
           prev.map((n) =>
@@ -1405,7 +1417,7 @@ export default function App() {
       (n) => normalizeText(n[field] || '') === norm
     );
 
-    if (!user) {
+    if (!canUseCloudDb || !user) {
       if (matchingNodes.length > 0) {
         setLocalOrgNodes((prev) =>
           prev.map((n) =>
@@ -1443,7 +1455,7 @@ export default function App() {
     },
     editingId?: string
   ) => {
-    if (!user) {
+    if (!canUseCloudDb || !user) {
       if (editingId) {
         setLocalTechRelations((prev) =>
           prev.map((r) => (r.id === editingId ? { ...r, ...payload } : r))
@@ -1488,7 +1500,7 @@ export default function App() {
   };
 
   const handleDeleteTechRelation = async (relation: TechRelation) => {
-    if (!user) {
+    if (!canUseCloudDb || !user) {
       setLocalTechRelations((prev) => prev.filter((r) => r.id !== relation.id));
       showToast('Relation Tech ↔ Customer supprimée.');
       return;
@@ -1514,7 +1526,7 @@ export default function App() {
   ) => {
     if (updates.length === 0) return;
 
-    if (!user) {
+    if (!canUseCloudDb || !user) {
       const updateMap = new Map(updates.map((u) => [u.id, u]));
       setLocalOrgNodes((prev) =>
         prev.map((n) => {
@@ -1553,7 +1565,7 @@ export default function App() {
   };
 
   const handleDeleteOrgNode = async (node: OrgNode) => {
-    if (!user) {
+    if (!canUseCloudDb || !user) {
       setLocalOrgNodes((prev) => prev.filter((n) => n.id !== node.id));
       showToast('Rattachement supprimé.');
       return;
@@ -1634,6 +1646,7 @@ export default function App() {
     return (
       <LoginPage
         configured={authConfigured}
+        backendAvailable={backendAvailable}
         onAuthenticated={({ token, email }) => {
           setAppAuthToken(token);
           setAppAuthEmail(email);
@@ -1777,7 +1790,7 @@ export default function App() {
           <div className="bg-white border border-slate-300 rounded-lg p-2 space-y-2 surface-3d-sm">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 min-w-0">
-                {user ? (
+                {canUseCloudDb ? (
                   <Cloud className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                 ) : (
                   <ShieldCheck className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
@@ -1797,7 +1810,7 @@ export default function App() {
                 <span>Quitter</span>
               </button>
             </div>
-            {!user && (
+            {!canUseCloudDb && (
               <button
                 type="button"
                 onClick={handleSignIn}
@@ -1889,7 +1902,7 @@ export default function App() {
 
         {/* Main Workspace Content (Starts directly with table) */}
         <main className="flex-1 p-3 lg:p-4 max-w-[1440px] w-full mx-auto">
-          {loadingData && user && entries.length === 0 ? (
+          {loadingData && canUseCloudDb && entries.length === 0 ? (
             <div className="space-y-3">
               <div className="h-20 bg-white border border-slate-200 rounded-xl animate-pulse" />
               <div className="h-56 bg-white border border-slate-200 rounded-xl animate-pulse" />
