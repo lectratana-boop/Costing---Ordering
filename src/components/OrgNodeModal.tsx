@@ -1,11 +1,37 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
-import { FIELD_LIMITS, OrgNode, TechMember } from '../types/costOrd';
+import { FIELD_LIMITS, OrgNode, TechMember, TechRoleType } from '../types/costOrd';
+import { normalizeText } from '../data/orgHierarchySeed';
+import { CrudComboField } from './CrudComboField';
+
+export type EditableOrgField =
+  | 'salesManager'
+  | 'salesExecutive'
+  | 'merchandisingManager'
+  | 'factory'
+  | 'merchandiser'
+  | 'customerMens'
+  | 'customerLadies';
 
 interface OrgNodeModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSave: (data: Omit<OrgNode, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  onSaveTechMember: (payload: {
+    roleType: TechRoleType;
+    name: string;
+    factory: string;
+  }) => Promise<void>;
+  onUpdateTechMember: (
+    target: { id?: string; oldName: string; roleType: TechRoleType },
+    payload: { name: string; factory: string }
+  ) => Promise<void>;
+  onDeleteTechMemberByName: (roleType: TechRoleType, name: string) => Promise<void>;
+  onRenameOrgField: (field: EditableOrgField, oldValue: string, newValue: string) => Promise<void>;
+  onClearOrgField: (
+    field: 'salesManager' | 'customerMens' | 'customerLadies',
+    value: string
+  ) => Promise<void>;
   initialNode?: OrgNode | null;
   orgNodes: OrgNode[];
   techMembers?: TechMember[];
@@ -15,6 +41,11 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
   isOpen,
   onClose,
   onSave,
+  onSaveTechMember,
+  onUpdateTechMember,
+  onDeleteTechMemberByName,
+  onRenameOrgField,
+  onClearOrgField,
   initialNode,
   orgNodes,
   techMembers = [],
@@ -71,6 +102,8 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
       managers: uniq(orgNodes.map((n) => n.merchandisingManager)),
       factories: uniq(['TANA', 'ABE', 'MRU', ...orgNodes.map((n) => n.factory)]),
       merchandisers: uniq(orgNodes.map((n) => n.merchandiser)),
+      customerMensList: uniq(orgNodes.map((n) => n.customerMens)),
+      customerLadiesList: uniq(orgNodes.map((n) => n.customerLadies)),
       garmentTechs: uniq([
         ...techMembers.filter((t) => t.roleType === 'garmentTech').map((t) => t.name),
         ...orgNodes.map((n) => n.garmentTech),
@@ -81,6 +114,14 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
       ]),
     };
   }, [orgNodes, techMembers]);
+
+  const findTechFactory = (roleType: TechRoleType, name: string) => {
+    const norm = normalizeText(name);
+    const match = techMembers.find(
+      (t) => t.roleType === roleType && normalizeText(t.name) === norm
+    );
+    return match?.factory || factory || 'TANA';
+  };
 
   if (!isOpen) return null;
 
@@ -127,7 +168,7 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="org-modal-title"
-        className="bg-white border border-slate-200 rounded-xl w-full max-w-xl overflow-hidden my-6 shadow-xl"
+        className="bg-white border border-slate-200 rounded-xl w-full max-w-2xl overflow-hidden my-6 shadow-xl"
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
           <div>
@@ -156,104 +197,78 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Sales Manager (optionnel)
-              </label>
-              <input
-                type="text"
-                list="sm-list"
-                maxLength={FIELD_LIMITS.salesManager}
-                value={salesManager}
-                onChange={(e) => setSalesManager(e.target.value)}
-                placeholder="ex: Direction Commerciale"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-slate-900"
-              />
-              <datalist id="sm-list">
-                {suggestions.salesManagers.map((v) => <option key={v} value={v} />)}
-              </datalist>
-            </div>
+            <CrudComboField
+              label="Sales Manager (optionnel)"
+              value={salesManager}
+              onChange={setSalesManager}
+              suggestions={suggestions.salesManagers}
+              datalistId="org-sm-list"
+              maxLength={FIELD_LIMITS.salesManager}
+              placeholder="ex: Direction Commerciale"
+              onEditItem={(oldVal, newVal) => onRenameOrgField('salesManager', oldVal, newVal)}
+              onDeleteItem={(val) => onClearOrgField('salesManager', val)}
+            />
 
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Sales Executive <span className="text-red-600">*</span>
-              </label>
-              <input
-                type="text"
-                required
-                list="se-list"
-                maxLength={FIELD_LIMITS.salesExecutive}
-                value={salesExecutive}
-                onChange={(e) => setSalesExecutive(e.target.value)}
-                placeholder="ex: Zo"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-slate-900"
-              />
-              <datalist id="se-list">
-                {suggestions.salesExecutives.map((v) => <option key={v} value={v} />)}
-              </datalist>
-            </div>
+            <CrudComboField
+              label="Sales Executive"
+              required
+              value={salesExecutive}
+              onChange={setSalesExecutive}
+              suggestions={suggestions.salesExecutives}
+              datalistId="org-se-list"
+              maxLength={FIELD_LIMITS.salesExecutive}
+              placeholder="ex: Zo"
+              onEditItem={(oldVal, newVal) => onRenameOrgField('salesExecutive', oldVal, newVal)}
+              deleteConfirmHint="Effacer ce champ ?"
+            />
 
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Merchandising Manager <span className="text-red-600">*</span>
-              </label>
-              <input
-                type="text"
-                required
-                list="mm-list"
-                maxLength={FIELD_LIMITS.merchandisingManager}
-                value={merchandisingManager}
-                onChange={(e) => setMerchandisingManager(e.target.value)}
-                placeholder="ex: Ravaka"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-slate-900"
-              />
-              <datalist id="mm-list">
-                {suggestions.managers.map((v) => <option key={v} value={v} />)}
-              </datalist>
-            </div>
+            <CrudComboField
+              label="Merchandising Manager"
+              required
+              value={merchandisingManager}
+              onChange={setMerchandisingManager}
+              suggestions={suggestions.managers}
+              datalistId="org-mm-list"
+              maxLength={FIELD_LIMITS.merchandisingManager}
+              placeholder="ex: Ravaka"
+              onEditItem={(oldVal, newVal) =>
+                onRenameOrgField('merchandisingManager', oldVal, newVal)
+              }
+              deleteConfirmHint="Effacer ce champ ?"
+            />
 
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Factorie <span className="text-red-600">*</span>
-              </label>
-              <input
-                type="text"
-                required
-                list="fac-list"
-                maxLength={FIELD_LIMITS.factory}
-                value={factory}
-                onChange={(e) => setFactory(e.target.value)}
-                placeholder="ex: TANA, ABE, MRU"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-slate-900"
-              />
-              <datalist id="fac-list">
-                {suggestions.factories.map((v) => <option key={v} value={v} />)}
-              </datalist>
-            </div>
+            <CrudComboField
+              label="Factorie"
+              required
+              value={factory}
+              onChange={setFactory}
+              suggestions={suggestions.factories}
+              datalistId="org-fac-list"
+              maxLength={FIELD_LIMITS.factory}
+              placeholder="ex: TANA, ABE, MRU"
+              onEditItem={(oldVal, newVal) =>
+                onRenameOrgField('factory', oldVal, newVal.toUpperCase())
+              }
+              deleteConfirmHint="Effacer ce champ ?"
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Merchandiser <span className="text-red-600">*</span>
-              </label>
-              <input
-                type="text"
-                required
-                list="merch-list"
-                maxLength={FIELD_LIMITS.merchandiser}
-                value={merchandiser}
-                onChange={(e) => setMerchandiser(e.target.value)}
-                placeholder="ex: Nirilanto"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-slate-900"
-              />
-              <datalist id="merch-list">
-                {suggestions.merchandisers.map((v) => <option key={v} value={v} />)}
-              </datalist>
-            </div>
+            <CrudComboField
+              label="Merchandiser"
+              required
+              value={merchandiser}
+              onChange={setMerchandiser}
+              suggestions={suggestions.merchandisers}
+              datalistId="org-merch-list"
+              maxLength={FIELD_LIMITS.merchandiser}
+              placeholder="ex: Nirilanto"
+              onEditItem={(oldVal, newVal) => onRenameOrgField('merchandiser', oldVal, newVal)}
+              deleteConfirmHint="Effacer ce champ ?"
+            />
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 Customer <span className="text-red-600">*</span>
               </label>
               <input
@@ -263,75 +278,89 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
                 value={customer}
                 onChange={(e) => setCustomer(e.target.value)}
                 placeholder="ex: Uniq Mens + Ladies"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-slate-900"
+                className="w-full h-[34px] px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-200">
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Customer Mens
-              </label>
-              <input
-                type="text"
-                maxLength={FIELD_LIMITS.customerMens}
-                value={customerMens}
-                onChange={(e) => setCustomerMens(e.target.value)}
-                placeholder="ex: Uniq Mens"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-slate-900"
-              />
-            </div>
+            <CrudComboField
+              label="Customer Mens"
+              value={customerMens}
+              onChange={setCustomerMens}
+              suggestions={suggestions.customerMensList}
+              datalistId="org-cmens-list"
+              maxLength={FIELD_LIMITS.customerMens}
+              placeholder="ex: Uniq Mens"
+              onEditItem={(oldVal, newVal) => onRenameOrgField('customerMens', oldVal, newVal)}
+              onDeleteItem={(val) => onClearOrgField('customerMens', val)}
+            />
 
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Customer Ladies
-              </label>
-              <input
-                type="text"
-                maxLength={FIELD_LIMITS.customerLadies}
-                value={customerLadies}
-                onChange={(e) => setCustomerLadies(e.target.value)}
-                placeholder="ex: Uniq Ladies"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-slate-900"
-              />
-            </div>
+            <CrudComboField
+              label="Customer Ladies"
+              value={customerLadies}
+              onChange={setCustomerLadies}
+              suggestions={suggestions.customerLadiesList}
+              datalistId="org-cladies-list"
+              maxLength={FIELD_LIMITS.customerLadies}
+              placeholder="ex: Uniq Ladies"
+              onEditItem={(oldVal, newVal) => onRenameOrgField('customerLadies', oldVal, newVal)}
+              onDeleteItem={(val) => onClearOrgField('customerLadies', val)}
+            />
 
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Garment Tech
-              </label>
-              <input
-                type="text"
-                list="gt-list"
-                maxLength={FIELD_LIMITS.garmentTech}
-                value={garmentTech}
-                onChange={(e) => setGarmentTech(e.target.value)}
-                placeholder="Sélectionner ou saisir..."
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-slate-900"
-              />
-              <datalist id="gt-list">
-                {suggestions.garmentTechs.map((v) => <option key={v} value={v} />)}
-              </datalist>
-            </div>
+            <CrudComboField
+              label="Garment Tech"
+              value={garmentTech}
+              onChange={setGarmentTech}
+              suggestions={suggestions.garmentTechs}
+              datalistId="org-gt-list"
+              maxLength={FIELD_LIMITS.garmentTech}
+              placeholder="Sélectionner ou saisir..."
+              showFactoryInCrud
+              defaultFactory={factory || 'TANA'}
+              getCurrentFactory={(name) => findTechFactory('garmentTech', name)}
+              onAddItem={(name, fac) =>
+                onSaveTechMember({
+                  roleType: 'garmentTech',
+                  name,
+                  factory: fac || factory || 'TANA',
+                })
+              }
+              onEditItem={(oldName, newName, fac) =>
+                onUpdateTechMember(
+                  { oldName, roleType: 'garmentTech' },
+                  { name: newName, factory: fac || factory || 'TANA' }
+                )
+              }
+              onDeleteItem={(name) => onDeleteTechMemberByName('garmentTech', name)}
+            />
 
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Pattern Tech
-              </label>
-              <input
-                type="text"
-                list="pt-list"
-                maxLength={FIELD_LIMITS.patternTech}
-                value={patternTech}
-                onChange={(e) => setPatternTech(e.target.value)}
-                placeholder="Sélectionner ou saisir..."
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-slate-900"
-              />
-              <datalist id="pt-list">
-                {suggestions.patternTechs.map((v) => <option key={v} value={v} />)}
-              </datalist>
-            </div>
+            <CrudComboField
+              label="Pattern Tech"
+              value={patternTech}
+              onChange={setPatternTech}
+              suggestions={suggestions.patternTechs}
+              datalistId="org-pt-list"
+              maxLength={FIELD_LIMITS.patternTech}
+              placeholder="Sélectionner ou saisir..."
+              showFactoryInCrud
+              defaultFactory={factory || 'TANA'}
+              getCurrentFactory={(name) => findTechFactory('patternTech', name)}
+              onAddItem={(name, fac) =>
+                onSaveTechMember({
+                  roleType: 'patternTech',
+                  name,
+                  factory: fac || factory || 'TANA',
+                })
+              }
+              onEditItem={(oldName, newName, fac) =>
+                onUpdateTechMember(
+                  { oldName, roleType: 'patternTech' },
+                  { name: newName, factory: fac || factory || 'TANA' }
+                )
+              }
+              onDeleteItem={(name) => onDeleteTechMemberByName('patternTech', name)}
+            />
           </div>
 
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
@@ -355,3 +384,4 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
     </div>
   );
 };
+

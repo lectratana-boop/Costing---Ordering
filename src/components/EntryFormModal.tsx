@@ -1,13 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { X, Link2, GitBranch, Check, Plus, Trash2 } from 'lucide-react';
+import { X, Link2, GitBranch, Check, Plus, Trash2, Edit2 } from 'lucide-react';
 import {
   CostOrdEntry,
   EntryStatus,
   EntryType,
   FIELD_LIMITS,
   OrgNode,
+  TechMember,
+  TechRoleType,
 } from '../types/costOrd';
 import { normalizeText } from '../data/orgHierarchySeed';
+import { CrudComboField } from './CrudComboField';
+import type { EditableOrgField } from './OrgNodeModal';
 
 interface EntryFormModalProps {
   isOpen: boolean;
@@ -16,24 +20,90 @@ interface EntryFormModalProps {
   onQuickAddCustomer: (
     data: Omit<OrgNode, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>
   ) => Promise<void>;
+  onQuickUpdateCustomer: (
+    nodeId: string,
+    data: Omit<OrgNode, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>
+  ) => Promise<void>;
   onQuickDeleteCustomer: (customerName: string) => Promise<number>;
+  onSaveTechMember: (payload: {
+    roleType: TechRoleType;
+    name: string;
+    factory: string;
+  }) => Promise<void>;
+  onUpdateTechMember: (
+    target: { id?: string; oldName: string; roleType: TechRoleType },
+    payload: { name: string; factory: string }
+  ) => Promise<void>;
+  onDeleteTechMemberByName: (roleType: TechRoleType, name: string) => Promise<void>;
+  onRenameOrgField: (field: EditableOrgField, oldValue: string, newValue: string) => Promise<void>;
+  onClearOrgField: (
+    field: 'salesManager' | 'customerMens' | 'customerLadies',
+    value: string
+  ) => Promise<void>;
   initialEntry?: CostOrdEntry | null;
   prefillLineage?: Partial<OrgNode> | null;
   orgNodes: OrgNode[];
+  techMembers?: TechMember[];
+  entries?: CostOrdEntry[];
   isAdmin: boolean;
 }
 
-const SEASON_SUGGESTIONS = ['S27', 'SS27', 'AW27', 'SS28', 'AW28'];
+const DEFAULT_SEASONS = ['S27', 'SS27', 'AW27', 'SS28', 'AW28'];
+const CUSTOM_LISTS_KEY = 'cost_ord_custom_field_lists_v1';
+
+interface CustomFieldLists {
+  seasons: string[];
+  colors: string[];
+  fabrics: string[];
+  removedSeasons: string[];
+  removedColors: string[];
+  removedFabrics: string[];
+}
+
+function loadCustomLists(): CustomFieldLists {
+  try {
+    const raw = localStorage.getItem(CUSTOM_LISTS_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      return {
+        seasons: Array.isArray(p.seasons) ? p.seasons : [],
+        colors: Array.isArray(p.colors) ? p.colors : [],
+        fabrics: Array.isArray(p.fabrics) ? p.fabrics : [],
+        removedSeasons: Array.isArray(p.removedSeasons) ? p.removedSeasons : [],
+        removedColors: Array.isArray(p.removedColors) ? p.removedColors : [],
+        removedFabrics: Array.isArray(p.removedFabrics) ? p.removedFabrics : [],
+      };
+    }
+  } catch {
+    // ignore
+  }
+  return {
+    seasons: [],
+    colors: [],
+    fabrics: [],
+    removedSeasons: [],
+    removedColors: [],
+    removedFabrics: [],
+  };
+}
 
 export const EntryFormModal: React.FC<EntryFormModalProps> = ({
   isOpen,
   onClose,
   onSave,
   onQuickAddCustomer,
+  onQuickUpdateCustomer,
   onQuickDeleteCustomer,
+  onSaveTechMember,
+  onUpdateTechMember,
+  onDeleteTechMemberByName,
+  onRenameOrgField,
+  onClearOrgField,
   initialEntry,
   prefillLineage,
   orgNodes,
+  techMembers = [],
+  entries = [],
   isAdmin,
 }) => {
   const todayIso = new Date().toISOString().slice(0, 10);
@@ -53,29 +123,46 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
   const [merchandisingManager, setMerchandisingManager] = useState('');
   const [factory, setFactory] = useState('');
   const [merchandiser, setMerchandiser] = useState('');
+  const [lineageGarmentTech, setLineageGarmentTech] = useState('');
+  const [lineagePatternTech, setLineagePatternTech] = useState('');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Quick Add / Delete Customer inside modal
-  const [showAddCustomer, setShowAddCustomer] = useState(false);
+  const [customLists, setCustomLists] = useState<CustomFieldLists>(() => loadCustomLists());
+
+  // Quick Add / Edit / Delete Customer inside modal
+  const [customerPanelMode, setCustomerPanelMode] = useState<'none' | 'add' | 'edit'>('none');
+  const [editingCustomerNodeId, setEditingCustomerNodeId] = useState<string | null>(null);
   const [confirmDeleteCustomer, setConfirmDeleteCustomer] = useState(false);
   const [customerActionBusy, setCustomerActionBusy] = useState(false);
   const [customerActionNotice, setCustomerActionNotice] = useState('');
-  const [newCustName, setNewCustName] = useState('');
-  const [newCustMens, setNewCustMens] = useState('');
-  const [newCustLadies, setNewCustLadies] = useState('');
-  const [newCustSe, setNewCustSe] = useState('');
-  const [newCustMm, setNewCustMm] = useState('');
-  const [newCustFactory, setNewCustFactory] = useState('');
-  const [newCustMerch, setNewCustMerch] = useState('');
-  const [newCustGarmentTech, setNewCustGarmentTech] = useState('');
-  const [newCustPatternTech, setNewCustPatternTech] = useState('');
+
+  const [custFormName, setCustFormName] = useState('');
+  const [custFormMens, setCustFormMens] = useState('');
+  const [custFormLadies, setCustFormLadies] = useState('');
+  const [custFormSm, setCustFormSm] = useState('');
+  const [custFormSe, setCustFormSe] = useState('');
+  const [custFormMm, setCustFormMm] = useState('');
+  const [custFormFactory, setCustFormFactory] = useState('');
+  const [custFormMerch, setCustFormMerch] = useState('');
+  const [custFormGarmentTech, setCustFormGarmentTech] = useState('');
+  const [custFormPatternTech, setCustFormPatternTech] = useState('');
+
+  const saveCustomLists = (next: CustomFieldLists) => {
+    setCustomLists(next);
+    try {
+      localStorage.setItem(CUSTOM_LISTS_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
 
   useEffect(() => {
     if (!isOpen) return;
     setErrorMsg('');
-    setShowAddCustomer(false);
+    setCustomerPanelMode('none');
+    setEditingCustomerNodeId(null);
     setConfirmDeleteCustomer(false);
     setCustomerActionNotice('');
     if (initialEntry) {
@@ -94,6 +181,13 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
       setMerchandisingManager(initialEntry.merchandisingManager || '');
       setFactory(initialEntry.factory || '');
       setMerchandiser(initialEntry.merchandiser || '');
+      const matched = orgNodes.find(
+        (n) =>
+          normalizeText(n.customer) === normalizeText(initialEntry.customer) &&
+          (!initialEntry.factory || normalizeText(n.factory) === normalizeText(initialEntry.factory))
+      );
+      setLineageGarmentTech(matched?.garmentTech || '');
+      setLineagePatternTech(matched?.patternTech || '');
       setNotes(initialEntry.notes || '');
     } else {
       setDate(todayIso);
@@ -111,9 +205,11 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
       setMerchandisingManager(prefillLineage?.merchandisingManager || '');
       setFactory(prefillLineage?.factory || '');
       setMerchandiser(prefillLineage?.merchandiser || '');
+      setLineageGarmentTech(prefillLineage?.garmentTech || '');
+      setLineagePatternTech(prefillLineage?.patternTech || '');
       setNotes('');
     }
-  }, [isOpen, initialEntry, prefillLineage, todayIso]);
+  }, [isOpen, initialEntry, prefillLineage, todayIso, orgNodes]);
 
   const uniqueCustomers = useMemo(() => {
     const map = new Map<string, string>();
@@ -131,21 +227,67 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
       Array.from(new Set(arr.map((v) => (v || '').trim()).filter(Boolean))).sort((a, b) =>
         a.localeCompare(b, 'fr')
       );
+    const removedSeasonSet = new Set(customLists.removedSeasons.map(normalizeText));
+    const removedColorSet = new Set(customLists.removedColors.map(normalizeText));
+    const removedFabricSet = new Set(customLists.removedFabrics.map(normalizeText));
+
     return {
+      seasons: uniq([
+        ...DEFAULT_SEASONS,
+        ...customLists.seasons,
+        ...entries.map((e) => e.season),
+      ]).filter((v) => !removedSeasonSet.has(normalizeText(v))),
+      colors: uniq([
+        ...customLists.colors,
+        ...entries.map((e) => e.color),
+      ]).filter((v) => !removedColorSet.has(normalizeText(v))),
+      fabrics: uniq([
+        ...customLists.fabrics,
+        ...entries.map((e) => e.fabricType),
+      ]).filter((v) => !removedFabricSet.has(normalizeText(v))),
+      salesManagers: uniq(orgNodes.map((n) => n.salesManager)),
       salesExecutives: uniq(orgNodes.map((n) => n.salesExecutive)),
       managers: uniq(orgNodes.map((n) => n.merchandisingManager)),
       factories: uniq(['TANA', 'ABE', 'MRU', ...orgNodes.map((n) => n.factory)]),
       merchandisers: uniq(orgNodes.map((n) => n.merchandiser)),
-      garmentTechs: uniq(orgNodes.map((n) => n.garmentTech)),
-      patternTechs: uniq(orgNodes.map((n) => n.patternTech)),
+      customerMensList: uniq(orgNodes.map((n) => n.customerMens)),
+      customerLadiesList: uniq(orgNodes.map((n) => n.customerLadies)),
+      garmentTechs: uniq([
+        ...techMembers.filter((t) => t.roleType === 'garmentTech').map((t) => t.name),
+        ...orgNodes.map((n) => n.garmentTech),
+      ]),
+      patternTechs: uniq([
+        ...techMembers.filter((t) => t.roleType === 'patternTech').map((t) => t.name),
+        ...orgNodes.map((n) => n.patternTech),
+      ]),
     };
-  }, [orgNodes]);
+  }, [orgNodes, techMembers, entries, customLists]);
 
   const matchingBranches = useMemo(() => {
     const norm = normalizeText(customer);
     if (!norm) return [];
     return orgNodes.filter((n) => normalizeText(n.customer) === norm);
   }, [customer, orgNodes]);
+
+  const activeMatchedNode = useMemo(() => {
+    if (matchingBranches.length === 0) return null;
+    if (matchingBranches.length === 1) return matchingBranches[0];
+    return (
+      matchingBranches.find(
+        (b) =>
+          normalizeText(b.factory) === normalizeText(factory) &&
+          normalizeText(b.merchandiser) === normalizeText(merchandiser)
+      ) || matchingBranches[0]
+    );
+  }, [matchingBranches, factory, merchandiser]);
+
+  const findTechFactory = (roleType: TechRoleType, name: string, fallbackFac: string) => {
+    const norm = normalizeText(name);
+    const match = techMembers.find(
+      (t) => t.roleType === roleType && normalizeText(t.name) === norm
+    );
+    return match?.factory || fallbackFac || 'TANA';
+  };
 
   const applyBranch = (node: OrgNode) => {
     setCustomer(node.customer);
@@ -154,6 +296,8 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
     setMerchandisingManager(node.merchandisingManager);
     setFactory(node.factory);
     setMerchandiser(node.merchandiser);
+    setLineageGarmentTech(node.garmentTech || '');
+    setLineagePatternTech(node.patternTech || '');
   };
 
   const handleCustomerChange = (val: string) => {
@@ -163,71 +307,118 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
     const norm = normalizeText(val);
     const exactMatches = orgNodes.filter((n) => normalizeText(n.customer) === norm);
     if (exactMatches.length === 1) {
-      const match = exactMatches[0];
-      setSalesManager(match.salesManager || '');
-      setSalesExecutive(match.salesExecutive);
-      setMerchandisingManager(match.merchandisingManager);
-      setFactory(match.factory);
-      setMerchandiser(match.merchandiser);
+      applyBranch(exactMatches[0]);
+    } else if (exactMatches.length > 1) {
+      const first = exactMatches[0];
+      setLineageGarmentTech(first.garmentTech || '');
+      setLineagePatternTech(first.patternTech || '');
     }
   };
 
+  const loadCustomerNodeIntoPanel = (node: OrgNode) => {
+    setEditingCustomerNodeId(node.id);
+    setCustFormName(node.customer);
+    setCustFormMens(node.customerMens || '');
+    setCustFormLadies(node.customerLadies || '');
+    setCustFormSm(node.salesManager || '');
+    setCustFormSe(node.salesExecutive);
+    setCustFormMm(node.merchandisingManager);
+    setCustFormFactory(node.factory);
+    setCustFormMerch(node.merchandiser);
+    setCustFormGarmentTech(node.garmentTech || '');
+    setCustFormPatternTech(node.patternTech || '');
+  };
+
   const handleToggleAddCustomer = () => {
-    if (showAddCustomer) {
-      setShowAddCustomer(false);
+    if (customerPanelMode === 'add') {
+      setCustomerPanelMode('none');
       return;
     }
     setConfirmDeleteCustomer(false);
     setCustomerActionNotice('');
+    setEditingCustomerNodeId(null);
     const alreadyExists = matchingBranches.length > 0;
-    setNewCustName(alreadyExists ? '' : customer.trim());
-    setNewCustMens('');
-    setNewCustLadies('');
-    setNewCustSe(salesExecutive.trim());
-    setNewCustMm(merchandisingManager.trim());
-    setNewCustFactory(factory.trim() || 'TANA');
-    setNewCustMerch(merchandiser.trim());
-    setNewCustGarmentTech('');
-    setNewCustPatternTech('');
-    setShowAddCustomer(true);
+    setCustFormName(alreadyExists ? '' : customer.trim());
+    setCustFormMens('');
+    setCustFormLadies('');
+    setCustFormSm(salesManager.trim());
+    setCustFormSe(salesExecutive.trim());
+    setCustFormMm(merchandisingManager.trim());
+    setCustFormFactory(factory.trim() || 'TANA');
+    setCustFormMerch(merchandiser.trim());
+    setCustFormGarmentTech(lineageGarmentTech.trim());
+    setCustFormPatternTech(lineagePatternTech.trim());
+    setCustomerPanelMode('add');
   };
 
-  const handleConfirmAddCustomer = async () => {
-    const cleanName = newCustName.trim();
+  const handleToggleEditCustomer = () => {
+    if (customerPanelMode === 'edit') {
+      setCustomerPanelMode('none');
+      return;
+    }
+    if (!activeMatchedNode) {
+      setErrorMsg('Sélectionnez un customer existant à modifier, ou cliquez sur + pour le créer.');
+      return;
+    }
+    setErrorMsg('');
+    setConfirmDeleteCustomer(false);
+    setCustomerActionNotice('');
+    loadCustomerNodeIntoPanel(activeMatchedNode);
+    setCustomerPanelMode('edit');
+  };
+
+  const handleConfirmCustomerPanel = async () => {
+    const cleanName = custFormName.trim();
     if (!cleanName) {
-      setErrorMsg('Saisissez le nom du nouveau customer.');
+      setErrorMsg('Saisissez le nom du customer.');
       return;
     }
     setErrorMsg('');
     setCustomerActionBusy(true);
     try {
-      const resolvedSe = (newCustSe.trim() || 'À définir').slice(0, FIELD_LIMITS.salesExecutive);
-      const resolvedMm = (newCustMm.trim() || 'À définir').slice(0, FIELD_LIMITS.merchandisingManager);
-      const resolvedFactory = (newCustFactory.trim().toUpperCase() || 'TANA').slice(0, FIELD_LIMITS.factory);
-      const resolvedMerch = (newCustMerch.trim() || 'À définir').slice(0, FIELD_LIMITS.merchandiser);
+      const resolvedSm = custFormSm.trim().slice(0, FIELD_LIMITS.salesManager);
+      const resolvedSe = (custFormSe.trim() || 'À définir').slice(0, FIELD_LIMITS.salesExecutive);
+      const resolvedMm = (custFormMm.trim() || 'À définir').slice(0, FIELD_LIMITS.merchandisingManager);
+      const resolvedFactory = (custFormFactory.trim().toUpperCase() || 'TANA').slice(0, FIELD_LIMITS.factory);
+      const resolvedMerch = (custFormMerch.trim() || 'À définir').slice(0, FIELD_LIMITS.merchandiser);
+      const resolvedGt = custFormGarmentTech.trim().slice(0, FIELD_LIMITS.garmentTech);
+      const resolvedPt = custFormPatternTech.trim().slice(0, FIELD_LIMITS.patternTech);
 
-      await onQuickAddCustomer({
-        salesManager: salesManager.trim().slice(0, FIELD_LIMITS.salesManager),
+      const payload: Omit<OrgNode, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'> = {
+        salesManager: resolvedSm,
         salesExecutive: resolvedSe,
         merchandisingManager: resolvedMm,
         factory: resolvedFactory,
         merchandiser: resolvedMerch,
         customer: cleanName.slice(0, FIELD_LIMITS.customer),
-        customerMens: newCustMens.trim().slice(0, FIELD_LIMITS.customerMens),
-        customerLadies: newCustLadies.trim().slice(0, FIELD_LIMITS.customerLadies),
-        garmentTech: newCustGarmentTech.trim().slice(0, FIELD_LIMITS.garmentTech),
-        patternTech: newCustPatternTech.trim().slice(0, FIELD_LIMITS.patternTech),
-      });
+        customerMens: custFormMens.trim().slice(0, FIELD_LIMITS.customerMens),
+        customerLadies: custFormLadies.trim().slice(0, FIELD_LIMITS.customerLadies),
+        garmentTech: resolvedGt,
+        patternTech: resolvedPt,
+      };
+
+      if (customerPanelMode === 'edit' && editingCustomerNodeId) {
+        await onQuickUpdateCustomer(editingCustomerNodeId, payload);
+        setCustomerActionNotice(`Customer « ${cleanName} » mis à jour.`);
+      } else {
+        await onQuickAddCustomer(payload);
+        setCustomerActionNotice(`Customer « ${cleanName} » ajouté et sélectionné.`);
+      }
 
       setCustomer(cleanName);
+      setSalesManager(resolvedSm);
       setSalesExecutive(resolvedSe);
       setMerchandisingManager(resolvedMm);
       setFactory(resolvedFactory);
       setMerchandiser(resolvedMerch);
-      setShowAddCustomer(false);
-      setCustomerActionNotice(`Customer « ${cleanName} » ajouté et sélectionné.`);
+      setLineageGarmentTech(resolvedGt);
+      setLineagePatternTech(resolvedPt);
+      setCustomerPanelMode('none');
+      setEditingCustomerNodeId(null);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Erreur lors de l’ajout du customer.');
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Erreur lors de l’enregistrement du customer.'
+      );
     } finally {
       setCustomerActionBusy(false);
     }
@@ -241,7 +432,7 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
       setCustomer('');
       return;
     }
-    setShowAddCustomer(false);
+    setCustomerPanelMode('none');
     setConfirmDeleteCustomer((prev) => !prev);
   };
 
@@ -253,6 +444,8 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
       const removedCount = await onQuickDeleteCustomer(targetName);
       setConfirmDeleteCustomer(false);
       setCustomer('');
+      setLineageGarmentTech('');
+      setLineagePatternTech('');
       setCustomerActionNotice(
         removedCount > 0
           ? `Customer « ${targetName} » supprimé (${removedCount} lignée${removedCount > 1 ? 's' : ''}).`
@@ -263,6 +456,49 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
     } finally {
       setCustomerActionBusy(false);
     }
+  };
+
+  // Local list helpers for Saison / Couleur / Type Fabric
+  const updateCustomList = (
+    kind: 'seasons' | 'colors' | 'fabrics',
+    action: 'add' | 'edit' | 'delete',
+    val: string,
+    oldVal?: string
+  ) => {
+    const removedKey =
+      kind === 'seasons'
+        ? 'removedSeasons'
+        : kind === 'colors'
+        ? 'removedColors'
+        : 'removedFabrics';
+
+    const next: CustomFieldLists = {
+      ...customLists,
+      [kind]: [...customLists[kind]],
+      [removedKey]: [...customLists[removedKey]],
+    };
+
+    if (action === 'add') {
+      const norm = normalizeText(val);
+      if (!next[kind].some((x) => normalizeText(x) === norm)) {
+        next[kind].push(val);
+      }
+      next[removedKey] = next[removedKey].filter((x) => normalizeText(x) !== norm);
+    } else if (action === 'edit' && oldVal) {
+      const oldNorm = normalizeText(oldVal);
+      next[kind] = next[kind].map((x) => (normalizeText(x) === oldNorm ? val : x));
+      if (!next[kind].some((x) => normalizeText(x) === normalizeText(val))) {
+        next[kind].push(val);
+      }
+      next[removedKey] = next[removedKey].filter((x) => normalizeText(x) !== normalizeText(val));
+    } else if (action === 'delete') {
+      const norm = normalizeText(val);
+      next[kind] = next[kind].filter((x) => normalizeText(x) !== norm);
+      if (!next[removedKey].some((x) => normalizeText(x) === norm)) {
+        next[removedKey].push(val);
+      }
+    }
+    saveCustomLists(next);
   };
 
   if (!isOpen) return null;
@@ -316,6 +552,27 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
         merchandiser: merchandiser.trim().slice(0, FIELD_LIMITS.merchandiser),
         notes: notes.trim().slice(0, FIELD_LIMITS.notes),
       });
+
+      // Also sync Garment Tech / Pattern Tech to the active matched OrgNode if adjusted
+      if (
+        activeMatchedNode &&
+        (lineageGarmentTech.trim() !== (activeMatchedNode.garmentTech || '') ||
+          lineagePatternTech.trim() !== (activeMatchedNode.patternTech || ''))
+      ) {
+        await onQuickUpdateCustomer(activeMatchedNode.id, {
+          salesManager: activeMatchedNode.salesManager || '',
+          salesExecutive: activeMatchedNode.salesExecutive,
+          merchandisingManager: activeMatchedNode.merchandisingManager,
+          factory: activeMatchedNode.factory,
+          merchandiser: activeMatchedNode.merchandiser,
+          customer: activeMatchedNode.customer,
+          customerMens: activeMatchedNode.customerMens || '',
+          customerLadies: activeMatchedNode.customerLadies || '',
+          garmentTech: lineageGarmentTech.trim().slice(0, FIELD_LIMITS.garmentTech),
+          patternTech: lineagePatternTech.trim().slice(0, FIELD_LIMITS.patternTech),
+        });
+      }
+
       onClose();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Erreur lors de l’enregistrement.');
@@ -330,7 +587,7 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="entry-modal-title"
-        className="bg-white border border-slate-200 rounded-xl w-full max-w-2xl overflow-hidden my-8 shadow-xl"
+        className="bg-white border border-slate-200 rounded-xl w-full max-w-3xl overflow-hidden my-6 shadow-xl"
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
           <div>
@@ -338,7 +595,7 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
               {initialEntry ? 'Modifier la fiche Cost - Ord' : 'Nouvelle entrée Cost - Ord'}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Renseignez le Costing ou l’Ordering terminé — la lignée client est liée automatiquement.
+              Renseignez le Costing ou l’Ordering terminé — chaque liste (Customer, Garment Tech, Pattern Tech, équipes) peut être ajoutée, modifiée ou supprimée directement.
             </p>
           </div>
           <button
@@ -366,7 +623,7 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 Date <span className="text-red-600">*</span>
               </label>
               <input
@@ -375,44 +632,39 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                 disabled={isLocked}
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900 font-mono-tabular"
+                className="w-full h-[34px] px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700 font-mono-tabular"
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Saison <span className="text-red-600">*</span>
-              </label>
-              <input
-                type="text"
-                required
-                disabled={isLocked}
-                maxLength={FIELD_LIMITS.season}
-                list="season-suggestions"
-                placeholder="ex: S27, SS27"
-                value={season}
-                onChange={(e) => setSeason(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900"
-              />
-              <datalist id="season-suggestions">
-                {SEASON_SUGGESTIONS.map((s) => (
-                  <option key={s} value={s} />
-                ))}
-              </datalist>
-            </div>
+            <CrudComboField
+              label="Saison"
+              required
+              disabled={isLocked}
+              value={season}
+              onChange={setSeason}
+              suggestions={orgSuggestions.seasons}
+              datalistId="entry-season-suggestions"
+              maxLength={FIELD_LIMITS.season}
+              placeholder="ex: S27, SS27"
+              onAddItem={async (name) => updateCustomList('seasons', 'add', name)}
+              onEditItem={async (oldName, newName) =>
+                updateCustomList('seasons', 'edit', newName, oldName)
+              }
+              onDeleteItem={async (name) => updateCustomList('seasons', 'delete', name)}
+            />
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 Catégorie <span className="text-red-600">*</span>
               </label>
-              <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-lg">
+              <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-md h-[34px]">
                 {(['Costing', 'Ordering'] as EntryType[]).map((type) => (
                   <button
                     key={type}
                     type="button"
                     disabled={isLocked}
                     onClick={() => setEntryType(type)}
-                    className={`py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap ${
                       entryType === type
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -427,10 +679,10 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 Customer <span className="text-red-600">*</span>
               </label>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1">
                 <input
                   type="text"
                   required
@@ -440,7 +692,7 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                   placeholder="Sélectionner ou saisir un client..."
                   value={customer}
                   onChange={(e) => handleCustomerChange(e.target.value)}
-                  className="w-full min-w-0 px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900"
+                  className="w-full min-w-0 h-[34px] px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
                 />
                 <button
                   type="button"
@@ -448,13 +700,31 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                   onClick={handleToggleAddCustomer}
                   title="Ajouter un nouveau customer"
                   aria-label="Ajouter un nouveau customer"
-                  className={`h-[38px] w-[38px] shrink-0 inline-flex items-center justify-center rounded-lg border transition-colors cursor-pointer disabled:opacity-40 ${
-                    showAddCustomer
+                  className={`h-[34px] w-[34px] shrink-0 inline-flex items-center justify-center rounded-md border transition-colors cursor-pointer disabled:opacity-40 ${
+                    customerPanelMode === 'add'
                       ? 'bg-indigo-700 text-white border-indigo-800'
                       : 'bg-indigo-50 text-indigo-700 border-indigo-300 hover:bg-indigo-100'
                   }`}
                 >
-                  <Plus className="w-4 h-4" />
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={isLocked || !activeMatchedNode}
+                  onClick={handleToggleEditCustomer}
+                  title={
+                    activeMatchedNode
+                      ? `Modifier le customer « ${activeMatchedNode.customer} »`
+                      : 'Sélectionnez un customer existant pour le modifier'
+                  }
+                  aria-label="Modifier le customer"
+                  className={`h-[34px] w-[34px] shrink-0 inline-flex items-center justify-center rounded-md border transition-colors cursor-pointer disabled:opacity-40 ${
+                    customerPanelMode === 'edit'
+                      ? 'bg-amber-600 text-white border-amber-700'
+                      : 'bg-amber-50 text-amber-700 border-amber-300 hover:bg-amber-100'
+                  }`}
+                >
+                  <Edit2 className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
@@ -466,9 +736,9 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                       : 'Effacer le customer saisi'
                   }
                   aria-label="Supprimer le customer"
-                  className="h-[38px] w-[38px] shrink-0 inline-flex items-center justify-center rounded-lg border border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 disabled:opacity-40 transition-colors cursor-pointer"
+                  className="h-[34px] w-[34px] shrink-0 inline-flex items-center justify-center rounded-md border border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 disabled:opacity-40 transition-colors cursor-pointer"
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
               <datalist id="customer-suggestions">
@@ -479,17 +749,17 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 Statut journalier
               </label>
-              <div className="grid grid-cols-3 p-1 bg-slate-100 rounded-lg">
+              <div className="grid grid-cols-3 p-1 bg-slate-100 rounded-md h-[34px]">
                 {(['En cours', 'Terminé', 'Validé'] as EntryStatus[]).map((st) => (
                   <button
                     key={st}
                     type="button"
                     disabled={isLocked}
                     onClick={() => setStatus(st)}
-                    className={`py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap ${
                       status === st
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -535,23 +805,54 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
             </div>
           )}
 
-          {showAddCustomer && (
-            <div className="p-3.5 bg-indigo-50/70 border border-indigo-200 rounded-lg space-y-3">
+          {customerPanelMode !== 'none' && (
+            <div
+              className={`p-4 border rounded-lg space-y-3 ${
+                customerPanelMode === 'edit'
+                  ? 'bg-amber-50/60 border-amber-300'
+                  : 'bg-indigo-50/70 border-indigo-200'
+              }`}
+            >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-indigo-950">
-                  Ajouter un nouveau Customer à la base
+                <span className="text-xs font-semibold text-slate-900">
+                  {customerPanelMode === 'edit'
+                    ? `Modifier le Customer « ${custFormName} »`
+                    : 'Ajouter un nouveau Customer à la base'}
                 </span>
                 <button
                   type="button"
-                  onClick={() => setShowAddCustomer(false)}
-                  aria-label="Fermer l'ajout de customer"
+                  onClick={() => {
+                    setCustomerPanelMode('none');
+                    setEditingCustomerNodeId(null);
+                  }}
+                  aria-label="Fermer le panneau customer"
                   className="p-1 text-slate-500 hover:text-slate-900 rounded cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {customerPanelMode === 'edit' && matchingBranches.length > 1 && (
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span className="font-medium text-slate-700">Branche à modifier :</span>
+                  {matchingBranches.map((branch) => (
+                    <button
+                      key={branch.id}
+                      type="button"
+                      onClick={() => loadCustomerNodeIntoPanel(branch)}
+                      className={`px-2 py-0.5 rounded border cursor-pointer ${
+                        editingCustomerNodeId === branch.id
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-white text-slate-700 border-slate-300'
+                      }`}
+                    >
+                      {branch.factory} · {branch.merchandiser}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-medium text-slate-700 mb-1">
                     Nom du Customer *
@@ -559,149 +860,176 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                   <input
                     type="text"
                     maxLength={FIELD_LIMITS.customer}
-                    value={newCustName}
-                    onChange={(e) => setNewCustName(e.target.value)}
+                    value={custFormName}
+                    onChange={(e) => setCustFormName(e.target.value)}
                     placeholder="ex: Celio Mens + Ladies"
-                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                    Customer Mens
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={FIELD_LIMITS.customerMens}
-                    value={newCustMens}
-                    onChange={(e) => setNewCustMens(e.target.value)}
-                    placeholder="ex: Celio Mens"
-                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                    Customer Ladies
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={FIELD_LIMITS.customerLadies}
-                    value={newCustLadies}
-                    onChange={(e) => setNewCustLadies(e.target.value)}
-                    placeholder="ex: Celio Ladies"
-                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                    className="w-full h-[30px] px-2.5 py-1 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
                   />
                 </div>
 
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                    Sales Executive
-                  </label>
-                  <input
-                    type="text"
-                    list="quick-se-list"
-                    maxLength={FIELD_LIMITS.salesExecutive}
-                    value={newCustSe}
-                    onChange={(e) => setNewCustSe(e.target.value)}
-                    placeholder="ex: Zo"
-                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                    Merch. Manager
-                  </label>
-                  <input
-                    type="text"
-                    list="quick-mm-list"
-                    maxLength={FIELD_LIMITS.merchandisingManager}
-                    value={newCustMm}
-                    onChange={(e) => setNewCustMm(e.target.value)}
-                    placeholder="ex: Ravaka"
-                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                    Factorie
-                  </label>
-                  <input
-                    type="text"
-                    list="quick-fac-list"
-                    maxLength={FIELD_LIMITS.factory}
-                    value={newCustFactory}
-                    onChange={(e) => setNewCustFactory(e.target.value)}
-                    placeholder="ex: TANA"
-                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
-                  />
-                </div>
+                <CrudComboField
+                  compact
+                  label="Sales Manager (opt.)"
+                  value={custFormSm}
+                  onChange={setCustFormSm}
+                  suggestions={orgSuggestions.salesManagers}
+                  datalistId="quick-sm-list"
+                  maxLength={FIELD_LIMITS.salesManager}
+                  placeholder="Optionnel"
+                  onEditItem={(oldVal, newVal) => onRenameOrgField('salesManager', oldVal, newVal)}
+                  onDeleteItem={(val) => onClearOrgField('salesManager', val)}
+                />
 
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                    Merchandiser
-                  </label>
-                  <input
-                    type="text"
-                    list="quick-merch-list"
-                    maxLength={FIELD_LIMITS.merchandiser}
-                    value={newCustMerch}
-                    onChange={(e) => setNewCustMerch(e.target.value)}
-                    placeholder="ex: Nirilanto"
-                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                    Garment Tech
-                  </label>
-                  <input
-                    type="text"
-                    list="quick-gt-list"
-                    maxLength={FIELD_LIMITS.garmentTech}
-                    value={newCustGarmentTech}
-                    onChange={(e) => setNewCustGarmentTech(e.target.value)}
-                    placeholder="Optionnel"
-                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                    Pattern Tech
-                  </label>
-                  <input
-                    type="text"
-                    list="quick-pt-list"
-                    maxLength={FIELD_LIMITS.patternTech}
-                    value={newCustPatternTech}
-                    onChange={(e) => setNewCustPatternTech(e.target.value)}
-                    placeholder="Optionnel"
-                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
-                  />
-                </div>
+                <CrudComboField
+                  compact
+                  label="Customer Mens"
+                  value={custFormMens}
+                  onChange={setCustFormMens}
+                  suggestions={orgSuggestions.customerMensList}
+                  datalistId="quick-cmens-list"
+                  maxLength={FIELD_LIMITS.customerMens}
+                  placeholder="ex: Celio Mens"
+                  onEditItem={(oldVal, newVal) => onRenameOrgField('customerMens', oldVal, newVal)}
+                  onDeleteItem={(val) => onClearOrgField('customerMens', val)}
+                />
+
+                <CrudComboField
+                  compact
+                  label="Customer Ladies"
+                  value={custFormLadies}
+                  onChange={setCustFormLadies}
+                  suggestions={orgSuggestions.customerLadiesList}
+                  datalistId="quick-cladies-list"
+                  maxLength={FIELD_LIMITS.customerLadies}
+                  placeholder="ex: Celio Ladies"
+                  onEditItem={(oldVal, newVal) => onRenameOrgField('customerLadies', oldVal, newVal)}
+                  onDeleteItem={(val) => onClearOrgField('customerLadies', val)}
+                />
+
+                <CrudComboField
+                  compact
+                  label="Sales Executive"
+                  value={custFormSe}
+                  onChange={setCustFormSe}
+                  suggestions={orgSuggestions.salesExecutives}
+                  datalistId="quick-se-list"
+                  maxLength={FIELD_LIMITS.salesExecutive}
+                  placeholder="ex: Zo"
+                  onEditItem={(oldVal, newVal) => onRenameOrgField('salesExecutive', oldVal, newVal)}
+                  deleteConfirmHint="Effacer ce champ ?"
+                />
+
+                <CrudComboField
+                  compact
+                  label="Merch. Manager"
+                  value={custFormMm}
+                  onChange={setCustFormMm}
+                  suggestions={orgSuggestions.managers}
+                  datalistId="quick-mm-list"
+                  maxLength={FIELD_LIMITS.merchandisingManager}
+                  placeholder="ex: Ravaka"
+                  onEditItem={(oldVal, newVal) =>
+                    onRenameOrgField('merchandisingManager', oldVal, newVal)
+                  }
+                  deleteConfirmHint="Effacer ce champ ?"
+                />
+
+                <CrudComboField
+                  compact
+                  label="Factorie"
+                  value={custFormFactory}
+                  onChange={setCustFormFactory}
+                  suggestions={orgSuggestions.factories}
+                  datalistId="quick-fac-list"
+                  maxLength={FIELD_LIMITS.factory}
+                  placeholder="ex: TANA"
+                  onEditItem={(oldVal, newVal) =>
+                    onRenameOrgField('factory', oldVal, newVal.toUpperCase())
+                  }
+                  deleteConfirmHint="Effacer ce champ ?"
+                />
+
+                <CrudComboField
+                  compact
+                  label="Merchandiser"
+                  value={custFormMerch}
+                  onChange={setCustFormMerch}
+                  suggestions={orgSuggestions.merchandisers}
+                  datalistId="quick-merch-list"
+                  maxLength={FIELD_LIMITS.merchandiser}
+                  placeholder="ex: Nirilanto"
+                  onEditItem={(oldVal, newVal) => onRenameOrgField('merchandiser', oldVal, newVal)}
+                  deleteConfirmHint="Effacer ce champ ?"
+                />
+
+                <CrudComboField
+                  compact
+                  label="Garment Tech"
+                  value={custFormGarmentTech}
+                  onChange={setCustFormGarmentTech}
+                  suggestions={orgSuggestions.garmentTechs}
+                  datalistId="quick-gt-list"
+                  maxLength={FIELD_LIMITS.garmentTech}
+                  placeholder="Sélectionner ou ajouter..."
+                  showFactoryInCrud
+                  defaultFactory={custFormFactory || 'TANA'}
+                  getCurrentFactory={(name) =>
+                    findTechFactory('garmentTech', name, custFormFactory || 'TANA')
+                  }
+                  onAddItem={(name, fac) =>
+                    onSaveTechMember({
+                      roleType: 'garmentTech',
+                      name,
+                      factory: fac || custFormFactory || 'TANA',
+                    })
+                  }
+                  onEditItem={(oldName, newName, fac) =>
+                    onUpdateTechMember(
+                      { oldName, roleType: 'garmentTech' },
+                      { name: newName, factory: fac || custFormFactory || 'TANA' }
+                    )
+                  }
+                  onDeleteItem={(name) => onDeleteTechMemberByName('garmentTech', name)}
+                />
+
+                <CrudComboField
+                  compact
+                  label="Pattern Tech"
+                  value={custFormPatternTech}
+                  onChange={setCustFormPatternTech}
+                  suggestions={orgSuggestions.patternTechs}
+                  datalistId="quick-pt-list"
+                  maxLength={FIELD_LIMITS.patternTech}
+                  placeholder="Sélectionner ou ajouter..."
+                  showFactoryInCrud
+                  defaultFactory={custFormFactory || 'TANA'}
+                  getCurrentFactory={(name) =>
+                    findTechFactory('patternTech', name, custFormFactory || 'TANA')
+                  }
+                  onAddItem={(name, fac) =>
+                    onSaveTechMember({
+                      roleType: 'patternTech',
+                      name,
+                      factory: fac || custFormFactory || 'TANA',
+                    })
+                  }
+                  onEditItem={(oldName, newName, fac) =>
+                    onUpdateTechMember(
+                      { oldName, roleType: 'patternTech' },
+                      { name: newName, factory: fac || custFormFactory || 'TANA' }
+                    )
+                  }
+                  onDeleteItem={(name) => onDeleteTechMemberByName('patternTech', name)}
+                />
               </div>
-
-              <datalist id="quick-se-list">
-                {orgSuggestions.salesExecutives.map((v) => <option key={v} value={v} />)}
-              </datalist>
-              <datalist id="quick-mm-list">
-                {orgSuggestions.managers.map((v) => <option key={v} value={v} />)}
-              </datalist>
-              <datalist id="quick-fac-list">
-                {orgSuggestions.factories.map((v) => <option key={v} value={v} />)}
-              </datalist>
-              <datalist id="quick-merch-list">
-                {orgSuggestions.merchandisers.map((v) => <option key={v} value={v} />)}
-              </datalist>
-              <datalist id="quick-gt-list">
-                {orgSuggestions.garmentTechs.map((v) => <option key={v} value={v} />)}
-              </datalist>
-              <datalist id="quick-pt-list">
-                {orgSuggestions.patternTechs.map((v) => <option key={v} value={v} />)}
-              </datalist>
 
               <div className="flex items-center justify-end gap-2 pt-1">
                 <button
                   type="button"
-                  onClick={() => setShowAddCustomer(false)}
+                  onClick={() => {
+                    setCustomerPanelMode('none');
+                    setEditingCustomerNodeId(null);
+                  }}
                   className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 cursor-pointer"
                 >
                   Annuler
@@ -709,11 +1037,23 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                 <button
                   type="button"
                   disabled={customerActionBusy}
-                  onClick={handleConfirmAddCustomer}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-indigo-700 rounded-md hover:bg-indigo-800 disabled:opacity-50 cursor-pointer"
+                  onClick={handleConfirmCustomerPanel}
+                  className={`inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white rounded-md disabled:opacity-50 cursor-pointer ${
+                    customerPanelMode === 'edit'
+                      ? 'bg-amber-600 hover:bg-amber-700'
+                      : 'bg-indigo-700 hover:bg-indigo-800'
+                  }`}
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  {customerActionBusy ? 'Ajout...' : 'Ajouter le customer'}
+                  {customerPanelMode === 'edit' ? (
+                    <Check className="w-3.5 h-3.5" />
+                  ) : (
+                    <Plus className="w-3.5 h-3.5" />
+                  )}
+                  {customerActionBusy
+                    ? 'Enregistrement...'
+                    : customerPanelMode === 'edit'
+                    ? 'Enregistrer les modifications'
+                    : 'Ajouter le customer'}
                 </button>
               </div>
             </div>
@@ -755,9 +1095,9 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 Style <span className="text-red-600">*</span>
               </label>
               <input
@@ -768,29 +1108,30 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                 placeholder="ex: KWAY 244, Arneta Shirt"
                 value={style}
                 onChange={(e) => setStyle(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900"
+                className="w-full h-[34px] px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Couleur
-              </label>
-              <input
-                type="text"
-                disabled={isLocked}
-                maxLength={FIELD_LIMITS.color}
-                placeholder="ex: Navy, Ecru"
-                value={color}
-                onChange={(e) => setColor(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900"
-              />
-            </div>
+            <CrudComboField
+              label="Couleur"
+              disabled={isLocked}
+              value={color}
+              onChange={setColor}
+              suggestions={orgSuggestions.colors}
+              datalistId="entry-color-suggestions"
+              maxLength={FIELD_LIMITS.color}
+              placeholder="ex: Navy, Ecru"
+              onAddItem={async (name) => updateCustomList('colors', 'add', name)}
+              onEditItem={async (oldName, newName) =>
+                updateCustomList('colors', 'edit', newName, oldName)
+              }
+              onDeleteItem={async (name) => updateCustomList('colors', 'delete', name)}
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 CU (Consommation)
               </label>
               <input
@@ -801,28 +1142,30 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                 placeholder="ex: 1.70"
                 value={cu}
                 onChange={(e) => setCu(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 font-mono-tabular focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900"
+                className="w-full h-[34px] px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 font-mono-tabular focus:outline-none focus:border-indigo-700"
               />
             </div>
 
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                Type Fabric
-              </label>
-              <input
-                type="text"
-                disabled={isLocked}
-                maxLength={FIELD_LIMITS.fabricType}
-                placeholder="ex: Check 2.4 cm, plain PD"
-                value={fabricType}
-                onChange={(e) => setFabricType(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900"
-              />
-            </div>
+            <CrudComboField
+              className="sm:col-span-2"
+              label="Type Fabric"
+              disabled={isLocked}
+              value={fabricType}
+              onChange={setFabricType}
+              suggestions={orgSuggestions.fabrics}
+              datalistId="entry-fabric-suggestions"
+              maxLength={FIELD_LIMITS.fabricType}
+              placeholder="ex: Check 2.4 cm, plain PD"
+              onAddItem={async (name) => updateCustomList('fabrics', 'add', name)}
+              onEditItem={async (oldName, newName) =>
+                updateCustomList('fabrics', 'edit', newName, oldName)
+              }
+              onDeleteItem={async (name) => updateCustomList('fabrics', 'delete', name)}
+            />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1.5">
+            <label className="block text-xs font-medium text-slate-700 mb-1">
               Lien URL (capture / dossier technique)
             </label>
             <div className="relative">
@@ -834,93 +1177,159 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                 placeholder="https://prnt.sc/..."
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900"
+                className="w-full h-[34px] pl-9 pr-3 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
               />
             </div>
           </div>
 
-          <div className="pt-2 border-t border-slate-200 space-y-3">
+          <div className="pt-3 border-t border-slate-200 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-800">
-                Rattachement Généalogique (auto-complété ou ajustable)
+                Rattachement Généalogique & Tech (auto-complété ou ajustable)
               </span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-[11px] font-medium text-slate-500 mb-1">
-                  Sales Executive
-                </label>
-                <input
-                  type="text"
-                  disabled={isLocked}
-                  maxLength={FIELD_LIMITS.salesExecutive}
-                  value={salesExecutive}
-                  onChange={(e) => setSalesExecutive(e.target.value)}
-                  placeholder="ex: Zo"
-                  className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-slate-900"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-medium text-slate-500 mb-1">
-                  Merchandising Manager
-                </label>
-                <input
-                  type="text"
-                  disabled={isLocked}
-                  maxLength={FIELD_LIMITS.merchandisingManager}
-                  value={merchandisingManager}
-                  onChange={(e) => setMerchandisingManager(e.target.value)}
-                  placeholder="ex: Ravaka"
-                  className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-slate-900"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-medium text-slate-500 mb-1">
-                  Factorie
-                </label>
-                <input
-                  type="text"
-                  disabled={isLocked}
-                  maxLength={FIELD_LIMITS.factory}
-                  value={factory}
-                  onChange={(e) => setFactory(e.target.value)}
-                  placeholder="ex: TANA, ABE, MRU"
-                  className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-slate-900"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-[11px] font-medium text-slate-500 mb-1">
-                  Merchandiser
-                </label>
-                <input
-                  type="text"
-                  disabled={isLocked}
-                  maxLength={FIELD_LIMITS.merchandiser}
-                  value={merchandiser}
-                  onChange={(e) => setMerchandiser(e.target.value)}
-                  placeholder="ex: Nirilanto"
-                  className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-slate-900"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-medium text-slate-500 mb-1">
-                  Sales Manager (opt.)
-                </label>
-                <input
-                  type="text"
-                  disabled={isLocked}
-                  maxLength={FIELD_LIMITS.salesManager}
-                  value={salesManager}
-                  onChange={(e) => setSalesManager(e.target.value)}
-                  placeholder="Optionnel"
-                  className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-slate-900"
-                />
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <CrudComboField
+                compact
+                label="Sales Executive"
+                disabled={isLocked}
+                value={salesExecutive}
+                onChange={setSalesExecutive}
+                suggestions={orgSuggestions.salesExecutives}
+                datalistId="entry-se-list"
+                maxLength={FIELD_LIMITS.salesExecutive}
+                placeholder="ex: Zo"
+                onEditItem={(oldVal, newVal) => onRenameOrgField('salesExecutive', oldVal, newVal)}
+                deleteConfirmHint="Effacer ce champ sur la fiche ?"
+              />
+
+              <CrudComboField
+                compact
+                label="Merchandising Manager"
+                disabled={isLocked}
+                value={merchandisingManager}
+                onChange={setMerchandisingManager}
+                suggestions={orgSuggestions.managers}
+                datalistId="entry-mm-list"
+                maxLength={FIELD_LIMITS.merchandisingManager}
+                placeholder="ex: Ravaka"
+                onEditItem={(oldVal, newVal) =>
+                  onRenameOrgField('merchandisingManager', oldVal, newVal)
+                }
+                deleteConfirmHint="Effacer ce champ sur la fiche ?"
+              />
+
+              <CrudComboField
+                compact
+                label="Factorie"
+                disabled={isLocked}
+                value={factory}
+                onChange={setFactory}
+                suggestions={orgSuggestions.factories}
+                datalistId="entry-fac-list"
+                maxLength={FIELD_LIMITS.factory}
+                placeholder="ex: TANA, ABE, MRU"
+                onEditItem={(oldVal, newVal) =>
+                  onRenameOrgField('factory', oldVal, newVal.toUpperCase())
+                }
+                deleteConfirmHint="Effacer ce champ sur la fiche ?"
+              />
+
+              <CrudComboField
+                compact
+                label="Merchandiser"
+                disabled={isLocked}
+                value={merchandiser}
+                onChange={setMerchandiser}
+                suggestions={orgSuggestions.merchandisers}
+                datalistId="entry-merch-list"
+                maxLength={FIELD_LIMITS.merchandiser}
+                placeholder="ex: Nirilanto"
+                onEditItem={(oldVal, newVal) => onRenameOrgField('merchandiser', oldVal, newVal)}
+                deleteConfirmHint="Effacer ce champ sur la fiche ?"
+              />
+
+              <CrudComboField
+                compact
+                label="Garment Tech"
+                disabled={isLocked}
+                value={lineageGarmentTech}
+                onChange={setLineageGarmentTech}
+                suggestions={orgSuggestions.garmentTechs}
+                datalistId="entry-gt-list"
+                maxLength={FIELD_LIMITS.garmentTech}
+                placeholder="Sélectionner ou ajouter..."
+                showFactoryInCrud
+                defaultFactory={factory || 'TANA'}
+                getCurrentFactory={(name) =>
+                  findTechFactory('garmentTech', name, factory || 'TANA')
+                }
+                onAddItem={(name, fac) =>
+                  onSaveTechMember({
+                    roleType: 'garmentTech',
+                    name,
+                    factory: fac || factory || 'TANA',
+                  })
+                }
+                onEditItem={(oldName, newName, fac) =>
+                  onUpdateTechMember(
+                    { oldName, roleType: 'garmentTech' },
+                    { name: newName, factory: fac || factory || 'TANA' }
+                  )
+                }
+                onDeleteItem={(name) => onDeleteTechMemberByName('garmentTech', name)}
+              />
+
+              <CrudComboField
+                compact
+                label="Pattern Tech"
+                disabled={isLocked}
+                value={lineagePatternTech}
+                onChange={setLineagePatternTech}
+                suggestions={orgSuggestions.patternTechs}
+                datalistId="entry-pt-list"
+                maxLength={FIELD_LIMITS.patternTech}
+                placeholder="Sélectionner ou ajouter..."
+                showFactoryInCrud
+                defaultFactory={factory || 'TANA'}
+                getCurrentFactory={(name) =>
+                  findTechFactory('patternTech', name, factory || 'TANA')
+                }
+                onAddItem={(name, fac) =>
+                  onSaveTechMember({
+                    roleType: 'patternTech',
+                    name,
+                    factory: fac || factory || 'TANA',
+                  })
+                }
+                onEditItem={(oldName, newName, fac) =>
+                  onUpdateTechMember(
+                    { oldName, roleType: 'patternTech' },
+                    { name: newName, factory: fac || factory || 'TANA' }
+                  )
+                }
+                onDeleteItem={(name) => onDeleteTechMemberByName('patternTech', name)}
+              />
+
+              <CrudComboField
+                compact
+                className="sm:col-span-2"
+                label="Sales Manager (opt.)"
+                disabled={isLocked}
+                value={salesManager}
+                onChange={setSalesManager}
+                suggestions={orgSuggestions.salesManagers}
+                datalistId="entry-sm-list"
+                maxLength={FIELD_LIMITS.salesManager}
+                placeholder="Optionnel"
+                onEditItem={(oldVal, newVal) => onRenameOrgField('salesManager', oldVal, newVal)}
+                onDeleteItem={(val) => onClearOrgField('salesManager', val)}
+              />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1.5">
+            <label className="block text-xs font-medium text-slate-700 mb-1">
               Remarque / Note interne
             </label>
             <input
@@ -930,7 +1339,7 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
               placeholder="Précision optionnelle..."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-900"
+              className="w-full h-[34px] px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
             />
           </div>
 
@@ -961,3 +1370,4 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
     </div>
   );
 };
+

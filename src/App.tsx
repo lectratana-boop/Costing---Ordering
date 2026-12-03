@@ -62,7 +62,7 @@ import {
 import { GenealogyExplorer } from './components/GenealogyExplorer';
 import { TeamFactorySummary } from './components/TeamFactorySummary';
 import { EntryFormModal } from './components/EntryFormModal';
-import { OrgNodeModal } from './components/OrgNodeModal';
+import { EditableOrgField, OrgNodeModal } from './components/OrgNodeModal';
 import { TechListsModal } from './components/TechListsModal';
 
 const LOCAL_ENTRIES_KEY = 'cost_ord_preview_entries_v2';
@@ -989,6 +989,38 @@ export default function App() {
     }
   };
 
+  const handleQuickUpdateCustomer = async (
+    nodeId: string,
+    payload: Omit<OrgNode, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'>
+  ) => {
+    const normalizedPayload = {
+      ...payload,
+      customerMens: payload.customerMens || '',
+      customerLadies: payload.customerLadies || '',
+      garmentTech: payload.garmentTech || '',
+      patternTech: payload.patternTech || '',
+    };
+
+    if (!user) {
+      setLocalOrgNodes((prev) =>
+        prev.map((n) => (n.id === nodeId ? { ...n, ...normalizedPayload } : n))
+      );
+      showToast(`Customer « ${normalizedPayload.customer} » mis à jour.`);
+      return;
+    }
+
+    const path = `orgNodes/${nodeId}`;
+    try {
+      await updateDoc(doc(db, 'orgNodes', nodeId), {
+        ...normalizedPayload,
+        updatedAt: serverTimestamp(),
+      });
+      showToast(`Customer « ${normalizedPayload.customer} » mis à jour.`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, path);
+    }
+  };
+
   const handleQuickDeleteCustomer = async (customerName: string): Promise<number> => {
     const norm = normalizeText(customerName);
     const matches = orgNodes.filter((n) => normalizeText(n.customer) === norm);
@@ -1020,12 +1052,39 @@ export default function App() {
     name: string;
     factory: string;
   }) => {
+    const existing = techMembers.find(
+      (t) =>
+        t.roleType === payload.roleType &&
+        normalizeText(t.name) === normalizeText(payload.name)
+    );
+
     if (!user) {
-      setLocalTechMembers((prev) => [
-        { id: createSafeId('tech'), ownerId: 'local-preview', ...payload },
-        ...prev,
-      ]);
-      showToast(`${payload.name} ajouté à la liste.`);
+      if (existing) {
+        setLocalTechMembers((prev) =>
+          prev.map((t) => (t.id === existing.id ? { ...t, ...payload } : t))
+        );
+        showToast(`${payload.name} mis à jour.`);
+      } else {
+        setLocalTechMembers((prev) => [
+          { id: createSafeId('tech'), ownerId: 'local-preview', ...payload },
+          ...prev,
+        ]);
+        showToast(`${payload.name} ajouté à la liste.`);
+      }
+      return;
+    }
+
+    if (existing) {
+      const path = `techMembers/${existing.id}`;
+      try {
+        await updateDoc(doc(db, 'techMembers', existing.id), {
+          ...payload,
+          updatedAt: serverTimestamp(),
+        });
+        showToast(`${payload.name} mis à jour.`);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, path);
+      }
       return;
     }
 
@@ -1044,6 +1103,111 @@ export default function App() {
     }
   };
 
+  const handleUpdateTechMember = async (
+    target: { id?: string; oldName: string; roleType: TechRoleType },
+    payload: { name: string; factory: string }
+  ) => {
+    const oldNorm = normalizeText(target.oldName);
+    const matchingMember =
+      (target.id ? techMembers.find((m) => m.id === target.id) : undefined) ||
+      techMembers.find(
+        (m) => m.roleType === target.roleType && normalizeText(m.name) === oldNorm
+      );
+
+    const shouldRename = oldNorm !== '' && oldNorm !== normalizeText(payload.name);
+
+    if (!user) {
+      if (matchingMember) {
+        setLocalTechMembers((prev) =>
+          prev.map((m) =>
+            m.id === matchingMember.id
+              ? { ...m, name: payload.name, factory: payload.factory }
+              : m
+          )
+        );
+      } else {
+        setLocalTechMembers((prev) => [
+          {
+            id: createSafeId('tech'),
+            ownerId: 'local-preview',
+            roleType: target.roleType,
+            name: payload.name,
+            factory: payload.factory,
+          },
+          ...prev,
+        ]);
+      }
+
+      if (shouldRename) {
+        setLocalOrgNodes((prev) =>
+          prev.map((n) =>
+            normalizeText(n[target.roleType] || '') === oldNorm
+              ? { ...n, [target.roleType]: payload.name }
+              : n
+          )
+        );
+        setLocalTechRelations((prev) =>
+          prev.map((r) =>
+            normalizeText(r[target.roleType] || '') === oldNorm
+              ? { ...r, [target.roleType]: payload.name }
+              : r
+          )
+        );
+      }
+      showToast(`${payload.name} mis à jour.`);
+      return;
+    }
+
+    try {
+      const batch = writeBatch(db);
+      if (matchingMember) {
+        batch.update(doc(db, 'techMembers', matchingMember.id), {
+          name: payload.name,
+          factory: payload.factory,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        const newId = createSafeId('tech');
+        batch.set(doc(db, 'techMembers', newId), {
+          ownerId: user.uid,
+          roleType: target.roleType,
+          name: payload.name,
+          factory: payload.factory,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      if (shouldRename) {
+        orgNodes.forEach((n) => {
+          if (normalizeText(n[target.roleType] || '') === oldNorm) {
+            batch.update(doc(db, 'orgNodes', n.id), {
+              [target.roleType]: payload.name,
+              updatedAt: serverTimestamp(),
+            });
+          }
+        });
+        techRelations.forEach((r) => {
+          if (normalizeText(r[target.roleType] || '') === oldNorm) {
+            batch.update(doc(db, 'techRelations', r.id), {
+              [target.roleType]: payload.name,
+              updatedAt: serverTimestamp(),
+            });
+          }
+        });
+      }
+
+      await batch.commit();
+      showToast(`${payload.name} mis à jour.`);
+    } catch (err) {
+      handleFirestoreError(
+        err,
+        OperationType.UPDATE,
+        matchingMember ? `techMembers/${matchingMember.id}` : 'techMembers'
+      );
+    }
+  };
+
   const handleDeleteTechMember = async (member: TechMember) => {
     if (!user) {
       setLocalTechMembers((prev) => prev.filter((t) => t.id !== member.id));
@@ -1057,6 +1221,174 @@ export default function App() {
       showToast(`${member.name} supprimé.`);
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, path);
+    }
+  };
+
+  const handleDeleteTechMemberByName = async (roleType: TechRoleType, name: string) => {
+    const norm = normalizeText(name);
+    if (!norm) return;
+    const matchedMembers = techMembers.filter(
+      (t) => t.roleType === roleType && normalizeText(t.name) === norm
+    );
+    const matchedNodes = orgNodes.filter(
+      (n) => normalizeText(n[roleType] || '') === norm
+    );
+
+    if (!user) {
+      const memberIds = new Set(matchedMembers.map((m) => m.id));
+      if (memberIds.size > 0) {
+        setLocalTechMembers((prev) => prev.filter((t) => !memberIds.has(t.id)));
+      }
+      if (matchedNodes.length > 0) {
+        setLocalOrgNodes((prev) =>
+          prev.map((n) =>
+            normalizeText(n[roleType] || '') === norm ? { ...n, [roleType]: '' } : n
+          )
+        );
+      }
+      showToast(`${name} supprimé.`);
+      return;
+    }
+
+    if (matchedMembers.length === 0 && matchedNodes.length === 0) return;
+
+    try {
+      const batch = writeBatch(db);
+      matchedMembers.forEach((m) => {
+        batch.delete(doc(db, 'techMembers', m.id));
+      });
+      matchedNodes.forEach((n) => {
+        batch.update(doc(db, 'orgNodes', n.id), {
+          [roleType]: '',
+          updatedAt: serverTimestamp(),
+        });
+      });
+      await batch.commit();
+      showToast(`${name} supprimé.`);
+    } catch (err) {
+      handleFirestoreError(
+        err,
+        OperationType.DELETE,
+        matchedMembers[0] ? `techMembers/${matchedMembers[0].id}` : `orgNodes/${matchedNodes[0].id}`
+      );
+    }
+  };
+
+  const handleRenameOrgField = async (
+    field: EditableOrgField,
+    oldValue: string,
+    newValue: string
+  ) => {
+    const oldNorm = normalizeText(oldValue);
+    if (!oldNorm || oldNorm === normalizeText(newValue)) return;
+
+    const matchingNodes = orgNodes.filter(
+      (n) => normalizeText(n[field] || '') === oldNorm
+    );
+    const isEntryField =
+      field === 'salesManager' ||
+      field === 'salesExecutive' ||
+      field === 'merchandisingManager' ||
+      field === 'factory' ||
+      field === 'merchandiser';
+    const matchingEntries = isEntryField
+      ? entries.filter(
+          (e) =>
+            normalizeText(e[field] || '') === oldNorm &&
+            (isAdmin || e.status !== 'Validé')
+        )
+      : [];
+
+    if (!user) {
+      if (matchingNodes.length > 0) {
+        setLocalOrgNodes((prev) =>
+          prev.map((n) =>
+            normalizeText(n[field] || '') === oldNorm ? { ...n, [field]: newValue } : n
+          )
+        );
+      }
+      if (matchingEntries.length > 0 && isEntryField) {
+        setLocalEntries((prev) =>
+          prev.map((e) =>
+            normalizeText(e[field] || '') === oldNorm &&
+            (isAdmin || e.status !== 'Validé')
+              ? { ...e, [field]: newValue }
+              : e
+          )
+        );
+      }
+      showToast(`« ${oldValue} » renommé en « ${newValue} ».`);
+      return;
+    }
+
+    if (matchingNodes.length === 0 && matchingEntries.length === 0) {
+      showToast(`Champ mis à jour : « ${newValue} ».`);
+      return;
+    }
+
+    try {
+      const batch = writeBatch(db);
+      matchingNodes.forEach((n) => {
+        batch.update(doc(db, 'orgNodes', n.id), {
+          [field]: newValue,
+          updatedAt: serverTimestamp(),
+        });
+      });
+      matchingEntries.forEach((e) => {
+        batch.update(doc(db, 'costOrdEntries', e.id), {
+          [field]: newValue,
+          updatedAt: serverTimestamp(),
+        });
+      });
+      await batch.commit();
+      showToast(`« ${oldValue} » renommé en « ${newValue} ».`);
+    } catch (err) {
+      handleFirestoreError(
+        err,
+        OperationType.UPDATE,
+        matchingNodes[0]
+          ? `orgNodes/${matchingNodes[0].id}`
+          : `costOrdEntries/${matchingEntries[0].id}`
+      );
+    }
+  };
+
+  const handleClearOrgField = async (
+    field: 'salesManager' | 'customerMens' | 'customerLadies',
+    value: string
+  ) => {
+    const norm = normalizeText(value);
+    if (!norm) return;
+    const matchingNodes = orgNodes.filter(
+      (n) => normalizeText(n[field] || '') === norm
+    );
+
+    if (!user) {
+      if (matchingNodes.length > 0) {
+        setLocalOrgNodes((prev) =>
+          prev.map((n) =>
+            normalizeText(n[field] || '') === norm ? { ...n, [field]: '' } : n
+          )
+        );
+      }
+      showToast(`« ${value} » effacé.`);
+      return;
+    }
+
+    if (matchingNodes.length === 0) return;
+
+    try {
+      const batch = writeBatch(db);
+      matchingNodes.forEach((n) => {
+        batch.update(doc(db, 'orgNodes', n.id), {
+          [field]: '',
+          updatedAt: serverTimestamp(),
+        });
+      });
+      await batch.commit();
+      showToast(`« ${value} » supprimé des fiches associées.`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `orgNodes/${matchingNodes[0].id}`);
     }
   };
 
@@ -1504,10 +1836,18 @@ export default function App() {
         onClose={() => setEntryModalOpen(false)}
         onSave={handleSaveEntry}
         onQuickAddCustomer={handleQuickAddCustomer}
+        onQuickUpdateCustomer={handleQuickUpdateCustomer}
         onQuickDeleteCustomer={handleQuickDeleteCustomer}
+        onSaveTechMember={handleSaveTechMember}
+        onUpdateTechMember={handleUpdateTechMember}
+        onDeleteTechMemberByName={handleDeleteTechMemberByName}
+        onRenameOrgField={handleRenameOrgField}
+        onClearOrgField={handleClearOrgField}
         initialEntry={editingEntry}
         prefillLineage={prefillLineage}
         orgNodes={orgNodes}
+        techMembers={techMembers}
+        entries={entries}
         isAdmin={isAdmin}
       />
 
@@ -1515,6 +1855,11 @@ export default function App() {
         isOpen={orgModalOpen}
         onClose={() => setOrgModalOpen(false)}
         onSave={handleSaveOrgNode}
+        onSaveTechMember={handleSaveTechMember}
+        onUpdateTechMember={handleUpdateTechMember}
+        onDeleteTechMemberByName={handleDeleteTechMemberByName}
+        onRenameOrgField={handleRenameOrgField}
+        onClearOrgField={handleClearOrgField}
         initialNode={editingOrgNode}
         orgNodes={orgNodes}
         techMembers={techMembers}
@@ -1527,6 +1872,7 @@ export default function App() {
         techMembers={techMembers}
         techRelations={techRelations}
         onSaveTechMember={handleSaveTechMember}
+        onUpdateTechMember={handleUpdateTechMember}
         onDeleteTechMember={handleDeleteTechMember}
         onSaveTechRelation={handleSaveTechRelation}
         onDeleteTechRelation={handleDeleteTechRelation}

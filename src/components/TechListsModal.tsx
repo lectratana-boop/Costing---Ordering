@@ -30,6 +30,10 @@ interface TechListsModalProps {
     name: string;
     factory: string;
   }) => Promise<void>;
+  onUpdateTechMember: (
+    target: { id?: string; oldName: string; roleType: TechRoleType },
+    payload: { name: string; factory: string }
+  ) => Promise<void>;
   onDeleteTechMember: (member: TechMember) => Promise<void>;
   onSaveTechRelation: (
     payload: {
@@ -68,6 +72,7 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
   techMembers,
   techRelations,
   onSaveTechMember,
+  onUpdateTechMember,
   onDeleteTechMember,
   onSaveTechRelation,
   onDeleteTechRelation,
@@ -83,11 +88,14 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
   const [relCustMens, setRelCustMens] = useState('');
   const [relBusy, setRelBusy] = useState(false);
 
-  // Roster creation inputs
+  // Roster creation / editing inputs
   const [newGarmentName, setNewGarmentName] = useState('');
   const [newGarmentFactory, setNewGarmentFactory] = useState('TANA');
   const [newPatternName, setNewPatternName] = useState('');
   const [newPatternFactory, setNewPatternFactory] = useState('TANA');
+  const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
+  const [editMemberName, setEditMemberName] = useState('');
+  const [editMemberFactory, setEditMemberFactory] = useState('');
   const [rosterBusy, setRosterBusy] = useState(false);
 
   // Batch assignment state
@@ -294,6 +302,40 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
       );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Erreur lors de l’ajout.');
+    } finally {
+      setRosterBusy(false);
+    }
+  };
+
+  const handleStartEditMember = (member: TechMember) => {
+    setEditingMemberId(member.id);
+    setEditMemberName(member.name);
+    setEditMemberFactory(member.factory || 'TANA');
+    setErrorMsg('');
+    setSuccessMsg('');
+  };
+
+  const handleSaveEditMember = async (member: TechMember) => {
+    const cleanName = editMemberName.trim().slice(0, FIELD_LIMITS.techName);
+    if (!cleanName) {
+      setErrorMsg('Le nom du spécialiste est requis.');
+      return;
+    }
+    setErrorMsg('');
+    setSuccessMsg('');
+    setRosterBusy(true);
+    try {
+      await onUpdateTechMember(
+        { id: member.id, oldName: member.name, roleType: member.roleType },
+        {
+          name: cleanName,
+          factory: editMemberFactory.trim().toUpperCase().slice(0, FIELD_LIMITS.factory),
+        }
+      );
+      setEditingMemberId(null);
+      setSuccessMsg(`« ${cleanName} » mis à jour.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Erreur lors de la modification.');
     } finally {
       setRosterBusy(false);
     }
@@ -658,31 +700,83 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                       Aucun Pattern Tech enregistré. Ajoutez-en un ci-dessus.
                     </div>
                   ) : (
-                    patternTechRoster.map((member) => (
-                      <div
-                        key={member.id}
-                        className="px-3.5 py-2 flex items-center justify-between gap-2 text-xs hover:bg-emerald-50/50"
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-semibold text-slate-900 truncate">
-                            {member.name}
-                          </span>
-                          {member.factory && (
-                            <span className="text-[11px] font-mono-tabular text-emerald-900">
-                              · {member.factory}
-                            </span>
+                    patternTechRoster.map((member) => {
+                      const isEditing = editingMemberId === member.id;
+                      return (
+                        <div
+                          key={member.id}
+                          className="px-3.5 py-2 flex items-center justify-between gap-2 text-xs hover:bg-emerald-50/50"
+                        >
+                          {isEditing ? (
+                            <div className="flex-1 flex items-center gap-1.5">
+                              <input
+                                type="text"
+                                maxLength={FIELD_LIMITS.techName}
+                                value={editMemberName}
+                                onChange={(e) => setEditMemberName(e.target.value)}
+                                className="flex-1 min-w-0 px-2 py-1 text-xs border border-emerald-400 rounded bg-white text-slate-900 focus:outline-none"
+                              />
+                              <input
+                                type="text"
+                                maxLength={FIELD_LIMITS.factory}
+                                value={editMemberFactory}
+                                onChange={(e) => setEditMemberFactory(e.target.value)}
+                                placeholder="Fac."
+                                className="w-16 px-2 py-1 text-xs border border-emerald-400 rounded bg-white text-slate-900 font-mono-tabular focus:outline-none"
+                              />
+                              <button
+                                type="button"
+                                disabled={rosterBusy}
+                                onClick={() => handleSaveEditMember(member)}
+                                aria-label="Enregistrer"
+                                className="p-1 text-white bg-emerald-700 hover:bg-emerald-800 rounded cursor-pointer"
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingMemberId(null)}
+                                aria-label="Annuler"
+                                className="p-1 text-slate-600 hover:text-slate-900 rounded cursor-pointer"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          ) : (
+                            <>
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="font-semibold text-slate-900 truncate">
+                                  {member.name}
+                                </span>
+                                {member.factory && (
+                                  <span className="text-[11px] font-mono-tabular text-emerald-900">
+                                    · {member.factory}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="inline-flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => handleStartEditMember(member)}
+                                  aria-label={`Modifier ${member.name}`}
+                                  className="p-1 text-slate-500 hover:text-amber-700 rounded cursor-pointer"
+                                >
+                                  <Edit2 className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onDeleteTechMember(member)}
+                                  aria-label={`Supprimer ${member.name}`}
+                                  className="p-1 text-slate-500 hover:text-rose-700 rounded cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </>
                           )}
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => onDeleteTechMember(member)}
-                          aria-label={`Supprimer ${member.name}`}
-                          className="p-1 text-slate-500 hover:text-rose-700 rounded cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               </section>
@@ -694,7 +788,7 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                     Liste des Garment Tech ({allGarmentTechNames.length})
                   </h3>
                   <p className="text-[11px] text-slate-600">
-                    Ajoutez ou supprimez des spécialistes Garment Tech.
+                    Ajoutez, modifiez ou supprimez des spécialistes Garment Tech.
                   </p>
                 </div>
                 <div className="p-3 border-b border-sky-200 bg-white flex items-center gap-2">
@@ -730,31 +824,83 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                       Aucun Garment Tech enregistré. Ajoutez-en un ci-dessus.
                     </div>
                   ) : (
-                    garmentTechRoster.map((member) => (
-                      <div
-                        key={member.id}
-                        className="px-3.5 py-2 flex items-center justify-between gap-2 text-xs hover:bg-sky-50/50"
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-semibold text-slate-900 truncate">
-                            {member.name}
-                          </span>
-                          {member.factory && (
-                            <span className="text-[11px] font-mono-tabular text-sky-900">
-                              · {member.factory}
-                            </span>
+                    garmentTechRoster.map((member) => {
+                      const isEditing = editingMemberId === member.id;
+                      return (
+                        <div
+                          key={member.id}
+                          className="px-3.5 py-2 flex items-center justify-between gap-2 text-xs hover:bg-sky-50/50"
+                        >
+                          {isEditing ? (
+                            <div className="flex-1 flex items-center gap-1.5">
+                              <input
+                                type="text"
+                                maxLength={FIELD_LIMITS.techName}
+                                value={editMemberName}
+                                onChange={(e) => setEditMemberName(e.target.value)}
+                                className="flex-1 min-w-0 px-2 py-1 text-xs border border-indigo-400 rounded bg-white text-slate-900 focus:outline-none"
+                              />
+                              <input
+                                type="text"
+                                maxLength={FIELD_LIMITS.factory}
+                                value={editMemberFactory}
+                                onChange={(e) => setEditMemberFactory(e.target.value)}
+                                placeholder="Fac."
+                                className="w-16 px-2 py-1 text-xs border border-indigo-400 rounded bg-white text-slate-900 font-mono-tabular focus:outline-none"
+                              />
+                              <button
+                                type="button"
+                                disabled={rosterBusy}
+                                onClick={() => handleSaveEditMember(member)}
+                                aria-label="Enregistrer"
+                                className="p-1 text-white bg-indigo-700 hover:bg-indigo-800 rounded cursor-pointer"
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingMemberId(null)}
+                                aria-label="Annuler"
+                                className="p-1 text-slate-600 hover:text-slate-900 rounded cursor-pointer"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          ) : (
+                            <>
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="font-semibold text-slate-900 truncate">
+                                  {member.name}
+                                </span>
+                                {member.factory && (
+                                  <span className="text-[11px] font-mono-tabular text-sky-900">
+                                    · {member.factory}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="inline-flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => handleStartEditMember(member)}
+                                  aria-label={`Modifier ${member.name}`}
+                                  className="p-1 text-slate-500 hover:text-amber-700 rounded cursor-pointer"
+                                >
+                                  <Edit2 className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onDeleteTechMember(member)}
+                                  aria-label={`Supprimer ${member.name}`}
+                                  className="p-1 text-slate-500 hover:text-rose-700 rounded cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </>
                           )}
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => onDeleteTechMember(member)}
-                          aria-label={`Supprimer ${member.name}`}
-                          className="p-1 text-slate-500 hover:text-rose-700 rounded cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               </section>
