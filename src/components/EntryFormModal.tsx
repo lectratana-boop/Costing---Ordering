@@ -821,21 +821,31 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                 Catégorie <span className="text-red-600">*</span>
               </label>
               <div className="grid grid-cols-4 gap-0.5 p-0.5 bg-slate-100 rounded h-[24px]">
-                {(['Costing', 'Ordering', 'Lining', 'Contrast'] as EntryType[]).map((type) => (
-                  <button
-                    key={type}
-                    type="button"
-                    disabled={isLocked}
-                    onClick={() => setEntryType(type)}
-                    className={`text-[10px] font-semibold rounded transition-colors cursor-pointer whitespace-nowrap px-0.5 leading-none ${
-                      entryType === type
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {type}
-                  </button>
-                ))}
+                {(['Costing', 'Ordering', 'Lining', 'Contrast'] as EntryType[]).map((type) => {
+                  const activeStyle =
+                    type === 'Costing'
+                      ? 'bg-yellow-300 text-yellow-950 border border-yellow-500 shadow-xs'
+                      : type === 'Ordering'
+                      ? 'bg-green-200 text-green-950 border border-green-500 shadow-xs'
+                      : type === 'Lining'
+                      ? 'bg-cyan-300 text-cyan-950 border border-cyan-500 shadow-xs'
+                      : 'bg-fuchsia-300 text-fuchsia-950 border border-fuchsia-500 shadow-xs';
+                  return (
+                    <button
+                      key={type}
+                      type="button"
+                      disabled={isLocked}
+                      onClick={() => setEntryType(type)}
+                      className={`text-[10px] font-bold rounded transition-colors cursor-pointer whitespace-nowrap px-0.5 leading-none ${
+                        entryType === type
+                          ? activeStyle
+                          : 'text-slate-600 hover:text-slate-900 border border-transparent'
+                      }`}
+                    >
+                      {type}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>

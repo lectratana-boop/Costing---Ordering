@@ -70,15 +70,15 @@ export const SidebarDatabaseControls: React.FC<SidebarDatabaseControlsProps> = (
             {stats.total}
           </div>
         </div>
-        <div className="rounded-lg px-2 py-1 bg-gradient-to-br from-indigo-50 to-violet-100/80 border border-indigo-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_0_0_#c7d2fe]">
-          <div className="text-[10px] font-medium text-indigo-900/80 truncate">Costing fini</div>
-          <div className="text-base font-bold text-indigo-900 font-mono-tabular leading-tight">
+        <div className="rounded-lg px-2 py-1 bg-gradient-to-br from-yellow-100 to-yellow-200/85 border border-yellow-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_0_0_#fde047]">
+          <div className="text-[10px] font-medium text-yellow-950/85 truncate">Costing fini</div>
+          <div className="text-base font-bold text-yellow-950 font-mono-tabular leading-tight">
             {stats.costingDone}
           </div>
         </div>
-        <div className="rounded-lg px-2 py-1 bg-gradient-to-br from-emerald-50 to-teal-100/80 border border-emerald-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_0_0_#a7f3d0]">
-          <div className="text-[10px] font-medium text-emerald-900/80 truncate">Ordering fini</div>
-          <div className="text-base font-bold text-emerald-900 font-mono-tabular leading-tight">
+        <div className="rounded-lg px-2 py-1 bg-gradient-to-br from-green-100 to-green-200/85 border border-green-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_0_0_#86efac]">
+          <div className="text-[10px] font-medium text-green-950/85 truncate">Ordering fini</div>
+          <div className="text-base font-bold text-green-950 font-mono-tabular leading-tight">
             {stats.orderingDone}
           </div>
         </div>
@@ -148,21 +148,33 @@ export const SidebarDatabaseControls: React.FC<SidebarDatabaseControlsProps> = (
         )}
 
         {/* Segmented Type Filter */}
-        <div className="grid grid-cols-5 gap-0.5 p-0.5 bg-sky-100/70 border border-sky-200 rounded-lg">
-          {(['ALL', 'Costing', 'Ordering', 'Lining', 'Contrast'] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => onChangeFilters({ typeFilter: t })}
-              className={`py-1 px-0.5 text-[10px] font-medium rounded-md transition-all cursor-pointer whitespace-nowrap truncate ${
-                filters.typeFilter === t
-                  ? 'bg-white text-slate-900 shadow-[0_1px_0_0_#cbd5e1]'
-                  : 'text-slate-700 hover:text-slate-900'
-              }`}
-            >
-              {t === 'ALL' ? 'Tous' : t}
-            </button>
-          ))}
+        <div className="grid grid-cols-5 gap-0.5 p-0.5 bg-slate-100 border border-slate-300 rounded-lg">
+          {(['ALL', 'Costing', 'Ordering', 'Lining', 'Contrast'] as const).map((t) => {
+            const activeClass =
+              t === 'Costing'
+                ? 'bg-yellow-300 text-yellow-950 shadow-[0_1px_0_0_#ca8a04]'
+                : t === 'Ordering'
+                ? 'bg-green-200 text-green-950 shadow-[0_1px_0_0_#16a34a]'
+                : t === 'Lining'
+                ? 'bg-cyan-300 text-cyan-950 shadow-[0_1px_0_0_#0891b2]'
+                : t === 'Contrast'
+                ? 'bg-fuchsia-300 text-fuchsia-950 shadow-[0_1px_0_0_#c026d3]'
+                : 'bg-white text-slate-900 shadow-[0_1px_0_0_#cbd5e1]';
+            return (
+              <button
+                key={t}
+                type="button"
+                onClick={() => onChangeFilters({ typeFilter: t })}
+                className={`py-1 px-0.5 text-[10px] font-semibold rounded-md transition-all cursor-pointer whitespace-nowrap truncate ${
+                  filters.typeFilter === t
+                    ? activeClass
+                    : 'text-slate-700 hover:text-slate-900'
+                }`}
+              >
+                {t === 'ALL' ? 'Tous' : t}
+              </button>
+            );
+          })}
         </div>
 
         {/* Grouping Mode: Par semaine / Par jour / Plat */}

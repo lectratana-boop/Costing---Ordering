@@ -129,14 +129,14 @@ export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
           {entry.style}
         </td>
         <td
-          className={`py-0.5 px-1.5 text-[13px] whitespace-nowrap border-r border-slate-200 font-semibold ${
+          className={`py-0.5 px-1.5 text-[13px] whitespace-nowrap border-r border-slate-300 font-bold ${
             entry.entryType === 'Costing'
-              ? 'bg-sky-100/65 text-blue-900'
+              ? 'bg-yellow-200/90 text-yellow-950'
               : entry.entryType === 'Ordering'
-              ? 'bg-emerald-100/65 text-emerald-900'
+              ? 'bg-green-200/85 text-green-950'
               : entry.entryType === 'Lining'
-              ? 'bg-amber-100/70 text-amber-900'
-              : 'bg-violet-100/70 text-violet-900'
+              ? 'bg-cyan-300/85 text-cyan-950'
+              : 'bg-fuchsia-300/80 text-fuchsia-950'
           }`}
         >
           {entry.entryType}
@@ -332,23 +332,24 @@ export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
                     · {isCurrentWeek ? 'Semaine en cours' : 'Archive'}
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-800 tabular-nums font-medium">
+                <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-800 tabular-nums font-medium">
                   <span>{weekEntries.length} fiche{weekEntries.length > 1 ? 's' : ''}</span>
                   <span aria-hidden="true">·</span>
-                  <span className="text-blue-900">{weekCostings} Costing</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-emerald-900">{weekOrderings} Ordering</span>
+                  <span className="px-1.5 py-0.5 rounded bg-yellow-200/90 text-yellow-950 font-semibold">
+                    {weekCostings} Costing
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded bg-green-200/85 text-green-950 font-semibold">
+                    {weekOrderings} Ordering
+                  </span>
                   {weekLinings > 0 && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="text-amber-900">{weekLinings} Lining</span>
-                    </>
+                    <span className="px-1.5 py-0.5 rounded bg-cyan-300/85 text-cyan-950 font-semibold">
+                      {weekLinings} Lining
+                    </span>
                   )}
                   {weekContrasts > 0 && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="text-violet-900">{weekContrasts} Contrast</span>
-                    </>
+                    <span className="px-1.5 py-0.5 rounded bg-fuchsia-300/80 text-fuchsia-950 font-semibold">
+                      {weekContrasts} Contrast
+                    </span>
                   )}
                   <span aria-hidden="true">·</span>
                   <span className="text-indigo-900 font-semibold">{weekDone} fini(s)</span>
@@ -395,23 +396,24 @@ export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
                     {formatShortDate(dateKey)}
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-800 tabular-nums font-medium">
+                <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-800 tabular-nums font-medium">
                   <span>{dayEntries.length} fiche{dayEntries.length > 1 ? 's' : ''}</span>
                   <span aria-hidden="true">·</span>
-                  <span className="text-blue-900">{dayCostings} Costing</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-emerald-900">{dayOrderings} Ordering</span>
+                  <span className="px-1.5 py-0.5 rounded bg-yellow-200/90 text-yellow-950 font-semibold">
+                    {dayCostings} Costing
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded bg-green-200/85 text-green-950 font-semibold">
+                    {dayOrderings} Ordering
+                  </span>
                   {dayLinings > 0 && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="text-amber-900">{dayLinings} Lining</span>
-                    </>
+                    <span className="px-1.5 py-0.5 rounded bg-cyan-300/85 text-cyan-950 font-semibold">
+                      {dayLinings} Lining
+                    </span>
                   )}
                   {dayContrasts > 0 && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="text-violet-900">{dayContrasts} Contrast</span>
-                    </>
+                    <span className="px-1.5 py-0.5 rounded bg-fuchsia-300/80 text-fuchsia-950 font-semibold">
+                      {dayContrasts} Contrast
+                    </span>
                   )}
                   <span aria-hidden="true">·</span>
                   <span className="text-indigo-900 font-semibold">{dayDone} fini(s)</span>

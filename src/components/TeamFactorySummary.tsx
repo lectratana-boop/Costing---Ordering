@@ -191,16 +191,16 @@ export const TeamFactorySummary: React.FC<TeamFactorySummaryProps> = ({
                   <td className="py-0.5 px-2 text-right font-mono-tabular text-slate-900 border-r border-slate-200">
                     {row.customers.size}
                   </td>
-                  <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-indigo-900 bg-indigo-50/40 border-r border-slate-200">
+                  <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-yellow-950 bg-yellow-200/70 border-r border-slate-200">
                     {row.costings}
                   </td>
-                  <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-emerald-900 bg-emerald-50/40 border-r border-slate-200">
+                  <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-green-950 bg-green-200/70 border-r border-slate-200">
                     {row.orderings}
                   </td>
-                  <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-amber-900 bg-amber-50/40 border-r border-slate-200">
+                  <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-cyan-950 bg-cyan-200/75 border-r border-slate-200">
                     {row.linings}
                   </td>
-                  <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-violet-900 bg-violet-50/40">
+                  <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-fuchsia-950 bg-fuchsia-200/75">
                     {row.contrasts}
                   </td>
                 </tr>
@@ -272,16 +272,16 @@ export const TeamFactorySummary: React.FC<TeamFactorySummaryProps> = ({
                   <td className="py-0.5 px-2 text-right font-mono-tabular text-slate-900 border-r border-slate-200">
                     {row.customers.size}
                   </td>
-                  <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-indigo-900 bg-indigo-50/40 border-r border-slate-200">
+                  <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-yellow-950 bg-yellow-200/70 border-r border-slate-200">
                     {row.costings}
                   </td>
-                  <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-emerald-900 bg-emerald-50/40 border-r border-slate-200">
+                  <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-green-950 bg-green-200/70 border-r border-slate-200">
                     {row.orderings}
                   </td>
-                  <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-amber-900 bg-amber-50/40 border-r border-slate-200">
+                  <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-cyan-950 bg-cyan-200/75 border-r border-slate-200">
                     {row.linings}
                   </td>
-                  <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-violet-900 bg-violet-50/40">
+                  <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-fuchsia-950 bg-fuchsia-200/75">
                     {row.contrasts}
                   </td>
                 </tr>

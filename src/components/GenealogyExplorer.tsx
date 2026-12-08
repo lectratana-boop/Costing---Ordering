@@ -1185,7 +1185,17 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
                       {entry.customer}
                     </td>
                     <td className="py-0.5 px-2 text-slate-900 border-r border-slate-200">{entry.style}</td>
-                    <td className="py-0.5 px-2 font-semibold text-slate-800 border-r border-slate-200">
+                    <td
+                      className={`py-0.5 px-2 font-bold border-r border-slate-200 ${
+                        entry.entryType === 'Costing'
+                          ? 'bg-yellow-200/90 text-yellow-950'
+                          : entry.entryType === 'Ordering'
+                          ? 'bg-green-200/85 text-green-950'
+                          : entry.entryType === 'Lining'
+                          ? 'bg-cyan-300/85 text-cyan-950'
+                          : 'bg-fuchsia-300/80 text-fuchsia-950'
+                      }`}
+                    >
                       {entry.entryType} · {entry.status}
                     </td>
                     <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-slate-900 border-r border-slate-200">
