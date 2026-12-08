@@ -125,6 +125,25 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
 
   if (!isOpen) return null;
 
+  const ensureTechMemberSaved = async (
+    roleType: TechRoleType,
+    rawName: string,
+    fac: string
+  ) => {
+    const clean = rawName.trim().slice(0, FIELD_LIMITS.techName);
+    if (!clean) return;
+    const exists = techMembers.some(
+      (t) => t.roleType === roleType && normalizeText(t.name) === normalizeText(clean)
+    );
+    if (!exists) {
+      await onSaveTechMember({
+        roleType,
+        name: clean,
+        factory: (fac.trim().toUpperCase() || 'TANA').slice(0, FIELD_LIMITS.factory),
+      });
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
@@ -142,18 +161,25 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
 
     setSubmitting(true);
     try {
+      const cleanFac = factory.trim().toUpperCase().slice(0, FIELD_LIMITS.factory);
+      const cleanGt = garmentTech.trim().slice(0, FIELD_LIMITS.garmentTech);
+      const cleanPt = patternTech.trim().slice(0, FIELD_LIMITS.patternTech);
+
       await onSave({
         salesManager: salesManager.trim().slice(0, FIELD_LIMITS.salesManager),
         salesExecutive: salesExecutive.trim().slice(0, FIELD_LIMITS.salesExecutive),
         merchandisingManager: merchandisingManager.trim().slice(0, FIELD_LIMITS.merchandisingManager),
-        factory: factory.trim().toUpperCase().slice(0, FIELD_LIMITS.factory),
+        factory: cleanFac,
         merchandiser: merchandiser.trim().slice(0, FIELD_LIMITS.merchandiser),
         customer: customer.trim().slice(0, FIELD_LIMITS.customer),
         customerMens: customerMens.trim().slice(0, FIELD_LIMITS.customerMens),
         customerLadies: customerLadies.trim().slice(0, FIELD_LIMITS.customerLadies),
-        garmentTech: garmentTech.trim().slice(0, FIELD_LIMITS.garmentTech),
-        patternTech: patternTech.trim().slice(0, FIELD_LIMITS.patternTech),
+        garmentTech: cleanGt,
+        patternTech: cleanPt,
       });
+
+      await ensureTechMemberSaved('garmentTech', cleanGt, cleanFac);
+      await ensureTechMemberSaved('patternTech', cleanPt, cleanFac);
       onClose();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Erreur lors de la sauvegarde.');
@@ -163,19 +189,19 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-[2px] p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-[2px] p-2 overflow-y-auto">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="org-modal-title"
-        className="bg-white border border-slate-200 rounded-xl w-full max-w-2xl overflow-hidden my-6 shadow-xl"
+        className="bg-white border border-slate-200 rounded-xl w-full max-w-xl overflow-hidden my-3 shadow-xl"
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
-          <div>
-            <h2 id="org-modal-title" className="text-lg font-semibold text-slate-900">
+        <div className="flex items-center justify-between px-4 py-2 border-b border-slate-200 bg-slate-50/70">
+          <div className="min-w-0">
+            <h2 id="org-modal-title" className="text-sm font-semibold text-slate-900 leading-tight">
               {initialNode ? 'Modifier le rattachement' : 'Ajouter un rattachement généalogique'}
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-[10px] text-slate-500 truncate">
               Reliez un Customer (Mens / Ladies) à son Merchandiser, Garment Tech, Pattern Tech, Factorie et Sales Executive.
             </p>
           </div>
@@ -183,21 +209,22 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Fermer"
-            className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+            className="p-1 text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 rounded transition-colors cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+        <form onSubmit={handleSubmit} className="p-3 space-y-2 max-h-[85vh] overflow-y-auto">
           {errorMsg && (
-            <div className="p-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg">
+            <div className="p-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded">
               {errorMsg}
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <CrudComboField
+              compact
               label="Sales Manager (optionnel)"
               value={salesManager}
               onChange={setSalesManager}
@@ -210,6 +237,7 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
             />
 
             <CrudComboField
+              compact
               label="Sales Executive"
               required
               value={salesExecutive}
@@ -223,6 +251,7 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
             />
 
             <CrudComboField
+              compact
               label="Merchandising Manager"
               required
               value={merchandisingManager}
@@ -238,6 +267,7 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
             />
 
             <CrudComboField
+              compact
               label="Factorie"
               required
               value={factory}
@@ -253,8 +283,9 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <CrudComboField
+              compact
               label="Merchandiser"
               required
               value={merchandiser}
@@ -268,7 +299,7 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
             />
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-[10px] font-medium text-slate-700 mb-0.5 leading-tight">
                 Customer <span className="text-red-600">*</span>
               </label>
               <input
@@ -278,13 +309,14 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
                 value={customer}
                 onChange={(e) => setCustomer(e.target.value)}
                 placeholder="ex: Uniq Mens + Ladies"
-                className="w-full h-[34px] px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                className="w-full h-[22px] px-1.5 py-0 text-[11px] border border-slate-300 rounded bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-200">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-slate-200">
             <CrudComboField
+              compact
               label="Customer Mens"
               value={customerMens}
               onChange={setCustomerMens}
@@ -297,6 +329,7 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
             />
 
             <CrudComboField
+              compact
               label="Customer Ladies"
               value={customerLadies}
               onChange={setCustomerLadies}
@@ -309,6 +342,7 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
             />
 
             <CrudComboField
+              compact
               label="Garment Tech"
               value={garmentTech}
               onChange={setGarmentTech}
@@ -336,6 +370,7 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
             />
 
             <CrudComboField
+              compact
               label="Pattern Tech"
               value={patternTech}
               onChange={setPatternTech}
@@ -363,18 +398,18 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
             />
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
+              className="px-3 py-1 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded hover:bg-slate-50 transition-colors cursor-pointer"
             >
               Annuler
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-4 py-2 text-sm font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 disabled:opacity-50 transition-colors cursor-pointer"
+              className="px-3 py-1 text-xs font-medium text-white bg-slate-900 rounded hover:bg-slate-800 disabled:opacity-50 transition-colors cursor-pointer"
             >
               {submitting ? 'Enregistrement...' : initialNode ? 'Mettre à jour' : 'Ajouter à l’arbre'}
             </button>
@@ -384,4 +419,3 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
     </div>
   );
 };
-

@@ -261,7 +261,7 @@
         },
         "entryType": {
           "type": "string",
-          "enum": ["Costing", "Ordering"]
+          "enum": ["Costing", "Ordering", "Lining", "Contrast"]
         },
         "status": {
           "type": "string",
@@ -332,6 +332,53 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "PendingTask": {
+      "title": "PendingTask",
+      "description": "Pending task item tracking customer, style, quantity, and En cours / Terminé status.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "style": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "quantity": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["En cours", "Terminé"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "customer",
+        "style",
+        "quantity",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -357,7 +404,11 @@
     },
     "/costOrdEntries/{entryId}": {
       "schema": { "$ref": "#/entities/CostOrdEntry" },
-      "description": "Daily completed Costing and Ordering database entries."
+      "description": "Daily completed Costing, Ordering, Lining, and Contrast database entries."
+    },
+    "/pendingTasks/{taskId}": {
+      "schema": { "$ref": "#/entities/PendingTask" },
+      "description": "Right-pane scrollable pending tasks checklist with customer, style, count, and completion status."
     }
   }
 }

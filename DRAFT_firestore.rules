@@ -138,7 +138,7 @@ service cloud.firestore {
         && data.customer is string && data.customer.size() >= 1 && data.customer.size() <= 120
         && data.style is string && data.style.size() >= 1 && data.style.size() <= 120
         && data.color is string && data.color.size() <= 80
-        && data.entryType in ['Costing', 'Ordering']
+        && data.entryType in ['Costing', 'Ordering', 'Lining', 'Contrast']
         && data.status in ['En cours', 'Terminé', 'Validé']
         && (data.cu is number) && data.cu >= 0 && data.cu <= 1000000
         && data.fabricType is string && data.fabricType.size() <= 120
@@ -149,6 +149,23 @@ service cloud.firestore {
         && data.factory is string && data.factory.size() <= 50
         && data.merchandiser is string && data.merchandiser.size() <= 120
         && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: PendingTask
+    function isValidPendingTask(data) {
+      return data.keys().hasAll([
+          'ownerId', 'customer', 'style', 'quantity', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'customer', 'style', 'quantity', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.customer is string && data.customer.size() >= 1 && data.customer.size() <= 120
+        && data.style is string && data.style.size() >= 1 && data.style.size() <= 120
+        && (data.quantity is number) && data.quantity >= 0 && data.quantity <= 1000000
+        && data.status in ['En cours', 'Terminé']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -351,6 +368,37 @@ service cloud.firestore {
         && isValidId(entryId)
         && (existing().ownerId == request.auth.uid || isAdminEmail())
         && (isAdminEmail() || existing().status != 'Validé');
+    }
+
+    // PendingTasks Collection (Right-pane Scrollable Pending Tasks)
+    match /pendingTasks/{taskId} {
+      allow get: if isValidId(taskId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdminEmail());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdminEmail());
+
+      allow create: if isEmailVerified()
+        && isValidId(taskId)
+        && isValidPendingTask(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isEmailVerified()
+        && isValidId(taskId)
+        && isValidPendingTask(incoming())
+        && (existing().ownerId == request.auth.uid || isAdminEmail())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdminEmail() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'customer', 'style', 'quantity', 'status', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isEmailVerified()
+        && isValidId(taskId)
+        && (existing().ownerId == request.auth.uid || isAdminEmail());
     }
   }
 }

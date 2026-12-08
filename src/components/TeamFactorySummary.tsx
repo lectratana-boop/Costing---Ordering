@@ -26,6 +26,8 @@ export const TeamFactorySummary: React.FC<TeamFactorySummaryProps> = ({
         executives: Set<string>;
         costings: number;
         orderings: number;
+        linings: number;
+        contrasts: number;
       }
     >();
 
@@ -39,6 +41,8 @@ export const TeamFactorySummary: React.FC<TeamFactorySummaryProps> = ({
           executives: new Set(),
           costings: 0,
           orderings: 0,
+          linings: 0,
+          contrasts: 0,
         });
       }
       const item = map.get(f)!;
@@ -57,11 +61,15 @@ export const TeamFactorySummary: React.FC<TeamFactorySummaryProps> = ({
           executives: new Set(),
           costings: 0,
           orderings: 0,
+          linings: 0,
+          contrasts: 0,
         });
       }
       const item = map.get(f)!;
       if (e.entryType === 'Costing') item.costings += 1;
       if (e.entryType === 'Ordering') item.orderings += 1;
+      if (e.entryType === 'Lining') item.linings += 1;
+      if (e.entryType === 'Contrast') item.contrasts += 1;
     });
 
     return Array.from(map.values()).sort((a, b) => b.customers.size - a.customers.size);
@@ -78,6 +86,8 @@ export const TeamFactorySummary: React.FC<TeamFactorySummaryProps> = ({
         customers: Set<string>;
         costings: number;
         orderings: number;
+        linings: number;
+        contrasts: number;
       }
     >();
 
@@ -92,6 +102,8 @@ export const TeamFactorySummary: React.FC<TeamFactorySummaryProps> = ({
           customers: new Set(),
           costings: 0,
           orderings: 0,
+          linings: 0,
+          contrasts: 0,
         });
       }
       const item = map.get(ex)!;
@@ -111,6 +123,8 @@ export const TeamFactorySummary: React.FC<TeamFactorySummaryProps> = ({
         const item = map.get(existingKey)!;
         if (e.entryType === 'Costing') item.costings += 1;
         if (e.entryType === 'Ordering') item.orderings += 1;
+        if (e.entryType === 'Lining') item.linings += 1;
+        if (e.entryType === 'Contrast') item.contrasts += 1;
       }
     });
 
@@ -129,7 +143,7 @@ export const TeamFactorySummary: React.FC<TeamFactorySummaryProps> = ({
                 Répartition par Factorie
               </h2>
               <p className="text-xs text-slate-600">
-                Volume de clients, merchandisers et fiches Costing / Ordering par site de production.
+                Volume de clients, merchandisers et fiches Costing / Ordering / Lining / Contrast par site.
               </p>
             </div>
           </div>
@@ -152,7 +166,9 @@ export const TeamFactorySummary: React.FC<TeamFactorySummaryProps> = ({
                 <th className="py-1 px-2 text-right border-r border-slate-200">Merchandisers</th>
                 <th className="py-1 px-2 text-right border-r border-slate-200">Customers</th>
                 <th className="py-1 px-2 text-right border-r border-slate-200">Costings</th>
-                <th className="py-1 px-2 text-right">Orderings</th>
+                <th className="py-1 px-2 text-right border-r border-slate-200">Orderings</th>
+                <th className="py-1 px-2 text-right border-r border-slate-200">Lining</th>
+                <th className="py-1 px-2 text-right">Contrast</th>
               </tr>
             </thead>
             <tbody>
@@ -178,8 +194,14 @@ export const TeamFactorySummary: React.FC<TeamFactorySummaryProps> = ({
                   <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-indigo-900 bg-indigo-50/40 border-r border-slate-200">
                     {row.costings}
                   </td>
-                  <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-emerald-900 bg-emerald-50/40">
+                  <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-emerald-900 bg-emerald-50/40 border-r border-slate-200">
                     {row.orderings}
+                  </td>
+                  <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-amber-900 bg-amber-50/40 border-r border-slate-200">
+                    {row.linings}
+                  </td>
+                  <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-violet-900 bg-violet-50/40">
+                    {row.contrasts}
                   </td>
                 </tr>
               ))}
@@ -222,7 +244,9 @@ export const TeamFactorySummary: React.FC<TeamFactorySummaryProps> = ({
                 <th className="py-1 px-2 text-right border-r border-slate-200">Merchandisers</th>
                 <th className="py-1 px-2 text-right border-r border-slate-200">Customers</th>
                 <th className="py-1 px-2 text-right border-r border-slate-200">Costings</th>
-                <th className="py-1 px-2 text-right">Orderings</th>
+                <th className="py-1 px-2 text-right border-r border-slate-200">Orderings</th>
+                <th className="py-1 px-2 text-right border-r border-slate-200">Lining</th>
+                <th className="py-1 px-2 text-right">Contrast</th>
               </tr>
             </thead>
             <tbody>
@@ -251,8 +275,14 @@ export const TeamFactorySummary: React.FC<TeamFactorySummaryProps> = ({
                   <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-indigo-900 bg-indigo-50/40 border-r border-slate-200">
                     {row.costings}
                   </td>
-                  <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-emerald-900 bg-emerald-50/40">
+                  <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-emerald-900 bg-emerald-50/40 border-r border-slate-200">
                     {row.orderings}
+                  </td>
+                  <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-amber-900 bg-amber-50/40 border-r border-slate-200">
+                    {row.linings}
+                  </td>
+                  <td className="py-0.5 px-2 text-right font-mono-tabular font-semibold text-violet-900 bg-violet-50/40">
+                    {row.contrasts}
                   </td>
                 </tr>
               ))}

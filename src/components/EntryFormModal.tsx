@@ -7,9 +7,14 @@ import {
   FIELD_LIMITS,
   OrgNode,
   TechMember,
+  TechRelation,
   TechRoleType,
 } from '../types/costOrd';
-import { normalizeText } from '../data/orgHierarchySeed';
+import {
+  doesTechRelationMatchCustomer,
+  doesTextMatchCustomerAlias,
+  normalizeText,
+} from '../data/orgHierarchySeed';
 import { CrudComboField } from './CrudComboField';
 import type { EditableOrgField } from './OrgNodeModal';
 
@@ -36,6 +41,11 @@ interface EntryFormModalProps {
   ) => Promise<void>;
   onDeleteTechMemberByName: (roleType: TechRoleType, name: string) => Promise<void>;
   onRenameOrgField: (field: EditableOrgField, oldValue: string, newValue: string) => Promise<void>;
+  onRenameEntryField?: (
+    field: 'season' | 'fabricType',
+    oldValue: string,
+    newValue: string
+  ) => Promise<void>;
   onClearOrgField: (
     field: 'salesManager' | 'customerMens' | 'customerLadies',
     value: string
@@ -44,6 +54,7 @@ interface EntryFormModalProps {
   prefillLineage?: Partial<OrgNode> | null;
   orgNodes: OrgNode[];
   techMembers?: TechMember[];
+  techRelations?: TechRelation[];
   entries?: CostOrdEntry[];
   isAdmin: boolean;
 }
@@ -98,11 +109,13 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
   onUpdateTechMember,
   onDeleteTechMemberByName,
   onRenameOrgField,
+  onRenameEntryField,
   onClearOrgField,
   initialEntry,
   prefillLineage,
   orgNodes,
   techMembers = [],
+  techRelations = [],
   entries = [],
   isAdmin,
 }) => {
@@ -158,6 +171,49 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
     }
   };
 
+  const resolveCustomerTech = (custName: string, facHint?: string) => {
+    const normCust = normalizeText(custName);
+    if (!normCust) return { gt: '', pt: '' };
+
+    const exactNode =
+      orgNodes.find(
+        (n) =>
+          normalizeText(n.customer) === normCust &&
+          (!facHint || normalizeText(n.factory) === normalizeText(facHint))
+      ) || orgNodes.find((n) => normalizeText(n.customer) === normCust);
+
+    if (exactNode && (exactNode.garmentTech || exactNode.patternTech)) {
+      return {
+        gt: exactNode.garmentTech || '',
+        pt: exactNode.patternTech || '',
+      };
+    }
+
+    const aliasNode = orgNodes.find(
+      (n) =>
+        doesTextMatchCustomerAlias(n.customer, custName) &&
+        (Boolean(n.garmentTech) || Boolean(n.patternTech))
+    );
+    if (aliasNode) {
+      return {
+        gt: aliasNode.garmentTech || '',
+        pt: aliasNode.patternTech || '',
+      };
+    }
+
+    const relMatches = techRelations.filter((r) => doesTechRelationMatchCustomer(r, custName));
+    if (relMatches.length > 0) {
+      const gts = Array.from(new Set(relMatches.map((r) => r.garmentTech).filter(Boolean)));
+      const pts = Array.from(new Set(relMatches.map((r) => r.patternTech).filter(Boolean)));
+      return {
+        gt: gts.join(' / '),
+        pt: pts.join(' / '),
+      };
+    }
+
+    return { gt: '', pt: '' };
+  };
+
   useEffect(() => {
     if (!isOpen) return;
     setErrorMsg('');
@@ -181,13 +237,9 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
       setMerchandisingManager(initialEntry.merchandisingManager || '');
       setFactory(initialEntry.factory || '');
       setMerchandiser(initialEntry.merchandiser || '');
-      const matched = orgNodes.find(
-        (n) =>
-          normalizeText(n.customer) === normalizeText(initialEntry.customer) &&
-          (!initialEntry.factory || normalizeText(n.factory) === normalizeText(initialEntry.factory))
-      );
-      setLineageGarmentTech(matched?.garmentTech || '');
-      setLineagePatternTech(matched?.patternTech || '');
+      const resolvedTech = resolveCustomerTech(initialEntry.customer, initialEntry.factory);
+      setLineageGarmentTech(resolvedTech.gt);
+      setLineagePatternTech(resolvedTech.pt);
       setNotes(initialEntry.notes || '');
     } else {
       setDate(todayIso);
@@ -209,7 +261,8 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
       setLineagePatternTech(prefillLineage?.patternTech || '');
       setNotes('');
     }
-  }, [isOpen, initialEntry, prefillLineage, todayIso, orgNodes]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, initialEntry, prefillLineage, todayIso]);
 
   const uniqueCustomers = useMemo(() => {
     const map = new Map<string, string>();
@@ -254,14 +307,16 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
       customerLadiesList: uniq(orgNodes.map((n) => n.customerLadies)),
       garmentTechs: uniq([
         ...techMembers.filter((t) => t.roleType === 'garmentTech').map((t) => t.name),
+        ...techRelations.map((r) => r.garmentTech),
         ...orgNodes.map((n) => n.garmentTech),
       ]),
       patternTechs: uniq([
         ...techMembers.filter((t) => t.roleType === 'patternTech').map((t) => t.name),
+        ...techRelations.map((r) => r.patternTech),
         ...orgNodes.map((n) => n.patternTech),
       ]),
     };
-  }, [orgNodes, techMembers, entries, customLists]);
+  }, [orgNodes, techMembers, techRelations, entries, customLists]);
 
   const matchingBranches = useMemo(() => {
     const norm = normalizeText(customer);
@@ -296,8 +351,9 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
     setMerchandisingManager(node.merchandisingManager);
     setFactory(node.factory);
     setMerchandiser(node.merchandiser);
-    setLineageGarmentTech(node.garmentTech || '');
-    setLineagePatternTech(node.patternTech || '');
+    const resolved = resolveCustomerTech(node.customer, node.factory);
+    setLineageGarmentTech(node.garmentTech || resolved.gt || '');
+    setLineagePatternTech(node.patternTech || resolved.pt || '');
   };
 
   const handleCustomerChange = (val: string) => {
@@ -310,8 +366,13 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
       applyBranch(exactMatches[0]);
     } else if (exactMatches.length > 1) {
       const first = exactMatches[0];
-      setLineageGarmentTech(first.garmentTech || '');
-      setLineagePatternTech(first.patternTech || '');
+      const resolved = resolveCustomerTech(first.customer, first.factory);
+      setLineageGarmentTech(first.garmentTech || resolved.gt || '');
+      setLineagePatternTech(first.patternTech || resolved.pt || '');
+    } else if (norm.length >= 3) {
+      const resolved = resolveCustomerTech(val);
+      if (resolved.gt) setLineageGarmentTech(resolved.gt);
+      if (resolved.pt) setLineagePatternTech(resolved.pt);
     }
   };
 
@@ -356,15 +417,39 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
       setCustomerPanelMode('none');
       return;
     }
-    if (!activeMatchedNode) {
-      setErrorMsg('Sélectionnez un customer existant à modifier, ou cliquez sur + pour le créer.');
+    const targetNode =
+      activeMatchedNode ||
+      orgNodes.find((n) => doesTextMatchCustomerAlias(n.customer, customer)) ||
+      orgNodes[0];
+
+    if (!targetNode) {
+      setErrorMsg('Aucun customer enregistré à modifier. Cliquez sur + pour en créer un.');
       return;
     }
     setErrorMsg('');
     setConfirmDeleteCustomer(false);
     setCustomerActionNotice('');
-    loadCustomerNodeIntoPanel(activeMatchedNode);
+    loadCustomerNodeIntoPanel(targetNode);
     setCustomerPanelMode('edit');
+  };
+
+  const ensureTechMemberSaved = async (
+    roleType: TechRoleType,
+    rawName: string,
+    fac: string
+  ) => {
+    const clean = rawName.trim().slice(0, FIELD_LIMITS.techName);
+    if (!clean) return;
+    const exists = techMembers.some(
+      (t) => t.roleType === roleType && normalizeText(t.name) === normalizeText(clean)
+    );
+    if (!exists) {
+      await onSaveTechMember({
+        roleType,
+        name: clean,
+        factory: (fac.trim().toUpperCase() || 'TANA').slice(0, FIELD_LIMITS.factory),
+      });
+    }
   };
 
   const handleConfirmCustomerPanel = async () => {
@@ -378,9 +463,18 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
     try {
       const resolvedSm = custFormSm.trim().slice(0, FIELD_LIMITS.salesManager);
       const resolvedSe = (custFormSe.trim() || 'À définir').slice(0, FIELD_LIMITS.salesExecutive);
-      const resolvedMm = (custFormMm.trim() || 'À définir').slice(0, FIELD_LIMITS.merchandisingManager);
-      const resolvedFactory = (custFormFactory.trim().toUpperCase() || 'TANA').slice(0, FIELD_LIMITS.factory);
-      const resolvedMerch = (custFormMerch.trim() || 'À définir').slice(0, FIELD_LIMITS.merchandiser);
+      const resolvedMm = (custFormMm.trim() || 'À définir').slice(
+        0,
+        FIELD_LIMITS.merchandisingManager
+      );
+      const resolvedFactory = (custFormFactory.trim().toUpperCase() || 'TANA').slice(
+        0,
+        FIELD_LIMITS.factory
+      );
+      const resolvedMerch = (custFormMerch.trim() || 'À définir').slice(
+        0,
+        FIELD_LIMITS.merchandiser
+      );
       const resolvedGt = custFormGarmentTech.trim().slice(0, FIELD_LIMITS.garmentTech);
       const resolvedPt = custFormPatternTech.trim().slice(0, FIELD_LIMITS.patternTech);
 
@@ -404,6 +498,9 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
         await onQuickAddCustomer(payload);
         setCustomerActionNotice(`Customer « ${cleanName} » ajouté et sélectionné.`);
       }
+
+      await ensureTechMemberSaved('garmentTech', resolvedGt, resolvedFactory);
+      await ensureTechMemberSaved('patternTech', resolvedPt, resolvedFactory);
 
       setCustomer(cleanName);
       setSalesManager(resolvedSm);
@@ -452,7 +549,9 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
           : `Champ client effacé.`
       );
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Erreur lors de la suppression du customer.');
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Erreur lors de la suppression du customer.'
+      );
     } finally {
       setCustomerActionBusy(false);
     }
@@ -480,7 +579,7 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
 
     if (action === 'add') {
       const norm = normalizeText(val);
-      if (!next[kind].some((x) => normalizeText(x) === norm)) {
+      if (norm && !next[kind].some((x) => normalizeText(x) === norm)) {
         next[kind].push(val);
       }
       next[removedKey] = next[removedKey].filter((x) => normalizeText(x) !== norm);
@@ -490,7 +589,13 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
       if (!next[kind].some((x) => normalizeText(x) === normalizeText(val))) {
         next[kind].push(val);
       }
+      if (oldNorm !== normalizeText(val) && !next[removedKey].some((x) => normalizeText(x) === oldNorm)) {
+        next[removedKey].push(oldVal);
+      }
       next[removedKey] = next[removedKey].filter((x) => normalizeText(x) !== normalizeText(val));
+      if (onRenameEntryField && (kind === 'seasons' || kind === 'fabrics')) {
+        void onRenameEntryField(kind === 'seasons' ? 'season' : 'fabricType', oldVal, val);
+      }
     } else if (action === 'delete') {
       const norm = normalizeText(val);
       next[kind] = next[kind].filter((x) => normalizeText(x) !== norm);
@@ -534,42 +639,98 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
 
     setSubmitting(true);
     try {
+      const cleanSeason = season.trim().slice(0, FIELD_LIMITS.season);
+      const cleanCustomer = customer.trim().slice(0, FIELD_LIMITS.customer);
+      const cleanFabric = fabricType.trim().slice(0, FIELD_LIMITS.fabricType);
+      const cleanFactory = factory.trim().slice(0, FIELD_LIMITS.factory);
+      const cleanGt = lineageGarmentTech.trim().slice(0, FIELD_LIMITS.garmentTech);
+      const cleanPt = lineagePatternTech.trim().slice(0, FIELD_LIMITS.patternTech);
+
       await onSave({
         date,
-        season: season.trim().slice(0, FIELD_LIMITS.season),
-        customer: customer.trim().slice(0, FIELD_LIMITS.customer),
+        season: cleanSeason,
+        customer: cleanCustomer,
         style: style.trim().slice(0, FIELD_LIMITS.style),
         color: color.trim().slice(0, FIELD_LIMITS.color),
         entryType,
         status,
         cu: parsedCu,
-        fabricType: fabricType.trim().slice(0, FIELD_LIMITS.fabricType),
+        fabricType: cleanFabric,
         url: url.trim().slice(0, FIELD_LIMITS.url),
         salesManager: salesManager.trim().slice(0, FIELD_LIMITS.salesManager),
         salesExecutive: salesExecutive.trim().slice(0, FIELD_LIMITS.salesExecutive),
         merchandisingManager: merchandisingManager.trim().slice(0, FIELD_LIMITS.merchandisingManager),
-        factory: factory.trim().slice(0, FIELD_LIMITS.factory),
+        factory: cleanFactory,
         merchandiser: merchandiser.trim().slice(0, FIELD_LIMITS.merchandiser),
         notes: notes.trim().slice(0, FIELD_LIMITS.notes),
       });
 
-      // Also sync Garment Tech / Pattern Tech to the active matched OrgNode if adjusted
-      if (
-        activeMatchedNode &&
-        (lineageGarmentTech.trim() !== (activeMatchedNode.garmentTech || '') ||
-          lineagePatternTech.trim() !== (activeMatchedNode.patternTech || ''))
+      // Remember newly typed season / fabric automatically
+      if (cleanSeason) updateCustomList('seasons', 'add', cleanSeason);
+      if (cleanFabric) updateCustomList('fabrics', 'add', cleanFabric);
+
+      // Automatically save newly typed Garment Tech / Pattern Tech to the roster
+      const techFactory = cleanFactory || 'TANA';
+      await ensureTechMemberSaved('garmentTech', cleanGt, techFactory);
+      await ensureTechMemberSaved('patternTech', cleanPt, techFactory);
+
+      // Sync Garment Tech / Pattern Tech / Lineage with Customer OrgNode
+      if (activeMatchedNode) {
+        if (
+          cleanGt !== (activeMatchedNode.garmentTech || '') ||
+          cleanPt !== (activeMatchedNode.patternTech || '') ||
+          (salesExecutive.trim() && salesExecutive.trim() !== activeMatchedNode.salesExecutive) ||
+          (merchandisingManager.trim() &&
+            merchandisingManager.trim() !== activeMatchedNode.merchandisingManager) ||
+          (cleanFactory && cleanFactory !== activeMatchedNode.factory) ||
+          (merchandiser.trim() && merchandiser.trim() !== activeMatchedNode.merchandiser) ||
+          salesManager.trim() !== (activeMatchedNode.salesManager || '')
+        ) {
+          await onQuickUpdateCustomer(activeMatchedNode.id, {
+            salesManager: salesManager.trim().slice(0, FIELD_LIMITS.salesManager),
+            salesExecutive: (salesExecutive.trim() || activeMatchedNode.salesExecutive).slice(
+              0,
+              FIELD_LIMITS.salesExecutive
+            ),
+            merchandisingManager: (
+              merchandisingManager.trim() || activeMatchedNode.merchandisingManager
+            ).slice(0, FIELD_LIMITS.merchandisingManager),
+            factory: (cleanFactory || activeMatchedNode.factory).slice(0, FIELD_LIMITS.factory),
+            merchandiser: (merchandiser.trim() || activeMatchedNode.merchandiser).slice(
+              0,
+              FIELD_LIMITS.merchandiser
+            ),
+            customer: activeMatchedNode.customer,
+            customerMens: activeMatchedNode.customerMens || '',
+            customerLadies: activeMatchedNode.customerLadies || '',
+            garmentTech: cleanGt,
+            patternTech: cleanPt,
+          });
+        }
+      } else if (
+        cleanGt ||
+        cleanPt ||
+        salesExecutive.trim() ||
+        merchandisingManager.trim() ||
+        merchandiser.trim()
       ) {
-        await onQuickUpdateCustomer(activeMatchedNode.id, {
-          salesManager: activeMatchedNode.salesManager || '',
-          salesExecutive: activeMatchedNode.salesExecutive,
-          merchandisingManager: activeMatchedNode.merchandisingManager,
-          factory: activeMatchedNode.factory,
-          merchandiser: activeMatchedNode.merchandiser,
-          customer: activeMatchedNode.customer,
-          customerMens: activeMatchedNode.customerMens || '',
-          customerLadies: activeMatchedNode.customerLadies || '',
-          garmentTech: lineageGarmentTech.trim().slice(0, FIELD_LIMITS.garmentTech),
-          patternTech: lineagePatternTech.trim().slice(0, FIELD_LIMITS.patternTech),
+        await onQuickAddCustomer({
+          salesManager: salesManager.trim().slice(0, FIELD_LIMITS.salesManager),
+          salesExecutive: (salesExecutive.trim() || 'À définir').slice(
+            0,
+            FIELD_LIMITS.salesExecutive
+          ),
+          merchandisingManager: (merchandisingManager.trim() || 'À définir').slice(
+            0,
+            FIELD_LIMITS.merchandisingManager
+          ),
+          factory: (cleanFactory.toUpperCase() || 'TANA').slice(0, FIELD_LIMITS.factory),
+          merchandiser: (merchandiser.trim() || 'À définir').slice(0, FIELD_LIMITS.merchandiser),
+          customer: cleanCustomer,
+          customerMens: '',
+          customerLadies: '',
+          garmentTech: cleanGt,
+          patternTech: cleanPt,
         });
       }
 
@@ -582,48 +743,48 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-[2px] p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-[2px] p-2 overflow-y-auto">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="entry-modal-title"
-        className="bg-white border border-slate-200 rounded-xl w-full max-w-3xl overflow-hidden my-6 shadow-xl"
+        className="bg-white border border-slate-200 rounded-xl w-full max-w-2xl overflow-hidden my-3 shadow-xl"
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
-          <div>
-            <h2 id="entry-modal-title" className="text-lg font-semibold text-slate-900">
+        <div className="flex items-center justify-between px-4 py-2 border-b border-slate-200 bg-slate-50/70">
+          <div className="min-w-0">
+            <h2 id="entry-modal-title" className="text-sm font-semibold text-slate-900 leading-tight">
               {initialEntry ? 'Modifier la fiche Cost - Ord' : 'Nouvelle entrée Cost - Ord'}
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Renseignez le Costing ou l’Ordering terminé — chaque liste (Customer, Garment Tech, Pattern Tech, équipes) peut être ajoutée, modifiée ou supprimée directement.
+            <p className="text-[10px] text-slate-500 truncate">
+              Costing, Ordering, Lining ou Contrast — ajout, modification et suppression directe sur chaque liste.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Fermer"
-            className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+            className="p-1 text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 rounded transition-colors cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+        <form onSubmit={handleSubmit} className="p-3 space-y-2 max-h-[86vh] overflow-y-auto">
           {errorMsg && (
-            <div className="p-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg">
+            <div className="p-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded">
               {errorMsg}
             </div>
           )}
 
           {isLocked && (
-            <div className="p-3 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg">
+            <div className="p-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded">
               Cette entrée est au statut Validé et ne peut être modifiée que par un administrateur.
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+            <div className="sm:col-span-3">
+              <label className="block text-[10px] font-medium text-slate-700 mb-0.5 leading-tight">
                 Date <span className="text-red-600">*</span>
               </label>
               <input
@@ -632,11 +793,13 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                 disabled={isLocked}
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full h-[34px] px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700 font-mono-tabular"
+                className="w-full h-[24px] px-1.5 py-0 text-[11px] border border-slate-300 rounded bg-white text-slate-900 focus:outline-none focus:border-indigo-700 font-mono-tabular"
               />
             </div>
 
             <CrudComboField
+              compact
+              className="sm:col-span-4"
               label="Saison"
               required
               disabled={isLocked}
@@ -653,18 +816,18 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
               onDeleteItem={async (name) => updateCustomList('seasons', 'delete', name)}
             />
 
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+            <div className="sm:col-span-5">
+              <label className="block text-[10px] font-medium text-slate-700 mb-0.5 leading-tight">
                 Catégorie <span className="text-red-600">*</span>
               </label>
-              <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-md h-[34px]">
-                {(['Costing', 'Ordering'] as EntryType[]).map((type) => (
+              <div className="grid grid-cols-4 gap-0.5 p-0.5 bg-slate-100 rounded h-[24px]">
+                {(['Costing', 'Ordering', 'Lining', 'Contrast'] as EntryType[]).map((type) => (
                   <button
                     key={type}
                     type="button"
                     disabled={isLocked}
                     onClick={() => setEntryType(type)}
-                    className={`text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`text-[10px] font-semibold rounded transition-colors cursor-pointer whitespace-nowrap px-0.5 leading-none ${
                       entryType === type
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -677,12 +840,12 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-[10px] font-medium text-slate-700 mb-0.5 leading-tight">
                 Customer <span className="text-red-600">*</span>
               </label>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-0.5">
                 <input
                   type="text"
                   required
@@ -692,7 +855,7 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                   placeholder="Sélectionner ou saisir un client..."
                   value={customer}
                   onChange={(e) => handleCustomerChange(e.target.value)}
-                  className="w-full min-w-0 h-[34px] px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                  className="w-full min-w-0 h-[24px] px-2 py-0.5 text-[11px] border border-slate-300 rounded bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
                 />
                 <button
                   type="button"
@@ -700,31 +863,31 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                   onClick={handleToggleAddCustomer}
                   title="Ajouter un nouveau customer"
                   aria-label="Ajouter un nouveau customer"
-                  className={`h-[34px] w-[34px] shrink-0 inline-flex items-center justify-center rounded-md border transition-colors cursor-pointer disabled:opacity-40 ${
+                  className={`h-[24px] w-[24px] shrink-0 inline-flex items-center justify-center rounded border transition-colors cursor-pointer disabled:opacity-40 ${
                     customerPanelMode === 'add'
                       ? 'bg-indigo-700 text-white border-indigo-800'
                       : 'bg-indigo-50 text-indigo-700 border-indigo-300 hover:bg-indigo-100'
                   }`}
                 >
-                  <Plus className="w-3.5 h-3.5" />
+                  <Plus className="w-3 h-3" />
                 </button>
                 <button
                   type="button"
-                  disabled={isLocked || !activeMatchedNode}
+                  disabled={isLocked || orgNodes.length === 0}
                   onClick={handleToggleEditCustomer}
                   title={
                     activeMatchedNode
                       ? `Modifier le customer « ${activeMatchedNode.customer} »`
-                      : 'Sélectionnez un customer existant pour le modifier'
+                      : 'Modifier un customer existant de la liste'
                   }
                   aria-label="Modifier le customer"
-                  className={`h-[34px] w-[34px] shrink-0 inline-flex items-center justify-center rounded-md border transition-colors cursor-pointer disabled:opacity-40 ${
+                  className={`h-[24px] w-[24px] shrink-0 inline-flex items-center justify-center rounded border transition-colors cursor-pointer disabled:opacity-40 ${
                     customerPanelMode === 'edit'
                       ? 'bg-amber-600 text-white border-amber-700'
                       : 'bg-amber-50 text-amber-700 border-amber-300 hover:bg-amber-100'
                   }`}
                 >
-                  <Edit2 className="w-3.5 h-3.5" />
+                  <Edit2 className="w-3 h-3" />
                 </button>
                 <button
                   type="button"
@@ -736,9 +899,9 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                       : 'Effacer le customer saisi'
                   }
                   aria-label="Supprimer le customer"
-                  className="h-[34px] w-[34px] shrink-0 inline-flex items-center justify-center rounded-md border border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 disabled:opacity-40 transition-colors cursor-pointer"
+                  className="h-[24px] w-[24px] shrink-0 inline-flex items-center justify-center rounded border border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 disabled:opacity-40 transition-colors cursor-pointer"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Trash2 className="w-3 h-3" />
                 </button>
               </div>
               <datalist id="customer-suggestions">
@@ -749,17 +912,17 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-[10px] font-medium text-slate-700 mb-0.5 leading-tight">
                 Statut journalier
               </label>
-              <div className="grid grid-cols-3 p-1 bg-slate-100 rounded-md h-[34px]">
+              <div className="grid grid-cols-3 gap-0.5 p-0.5 bg-slate-100 rounded h-[24px]">
                 {(['En cours', 'Terminé', 'Validé'] as EntryStatus[]).map((st) => (
                   <button
                     key={st}
                     type="button"
                     disabled={isLocked}
                     onClick={() => setStatus(st)}
-                    className={`text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`text-[10px] font-medium rounded transition-colors cursor-pointer whitespace-nowrap leading-none ${
                       status === st
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -773,23 +936,23 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
           </div>
 
           {customerActionNotice && (
-            <div className="px-3 py-2 text-xs font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg">
+            <div className="px-2.5 py-1 text-[11px] font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded">
               {customerActionNotice}
             </div>
           )}
 
           {confirmDeleteCustomer && (
-            <div className="p-3 bg-rose-50 border border-rose-300 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <span className="text-xs font-medium text-rose-900">
+            <div className="p-2 bg-rose-50 border border-rose-300 rounded flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <span className="text-[11px] font-medium text-rose-900">
                 Supprimer « {customer.trim()} » ({matchingBranches.length} rattachement
-                {matchingBranches.length > 1 ? 's' : ''}) de la liste des customers ?
+                {matchingBranches.length > 1 ? 's' : ''}) ?
               </span>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   disabled={customerActionBusy}
                   onClick={() => setConfirmDeleteCustomer(false)}
-                  className="px-2.5 py-1 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded hover:bg-slate-50 cursor-pointer"
+                  className="px-2 py-0.5 text-[10px] font-medium text-slate-700 bg-white border border-slate-300 rounded hover:bg-slate-50 cursor-pointer"
                 >
                   Annuler
                 </button>
@@ -797,9 +960,9 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                   type="button"
                   disabled={customerActionBusy}
                   onClick={handleConfirmDeleteCustomer}
-                  className="px-2.5 py-1 text-xs font-semibold text-white bg-rose-600 rounded hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
+                  className="px-2 py-0.5 text-[10px] font-semibold text-white bg-rose-600 rounded hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
                 >
-                  {customerActionBusy ? 'Suppression...' : 'Confirmer'}
+                  {customerActionBusy ? '...' : 'Confirmer'}
                 </button>
               </div>
             </div>
@@ -807,14 +970,14 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
 
           {customerPanelMode !== 'none' && (
             <div
-              className={`p-4 border rounded-lg space-y-3 ${
+              className={`p-2.5 border rounded-lg space-y-2 ${
                 customerPanelMode === 'edit'
                   ? 'bg-amber-50/60 border-amber-300'
                   : 'bg-indigo-50/70 border-indigo-200'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-slate-900">
+                <span className="text-[11px] font-semibold text-slate-900">
                   {customerPanelMode === 'edit'
                     ? `Modifier le Customer « ${custFormName} »`
                     : 'Ajouter un nouveau Customer à la base'}
@@ -826,35 +989,36 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                     setEditingCustomerNodeId(null);
                   }}
                   aria-label="Fermer le panneau customer"
-                  className="p-1 text-slate-500 hover:text-slate-900 rounded cursor-pointer"
+                  className="p-0.5 text-slate-500 hover:text-slate-900 rounded cursor-pointer"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-3 h-3" />
                 </button>
               </div>
 
-              {customerPanelMode === 'edit' && matchingBranches.length > 1 && (
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                  <span className="font-medium text-slate-700">Branche à modifier :</span>
-                  {matchingBranches.map((branch) => (
-                    <button
-                      key={branch.id}
-                      type="button"
-                      onClick={() => loadCustomerNodeIntoPanel(branch)}
-                      className={`px-2 py-0.5 rounded border cursor-pointer ${
-                        editingCustomerNodeId === branch.id
-                          ? 'bg-slate-900 text-white border-slate-900'
-                          : 'bg-white text-slate-700 border-slate-300'
-                      }`}
-                    >
-                      {branch.factory} · {branch.merchandiser}
-                    </button>
-                  ))}
+              {customerPanelMode === 'edit' && orgNodes.length > 0 && (
+                <div className="flex items-center gap-1.5 text-[10px]">
+                  <span className="font-medium text-slate-700 shrink-0">Fiche :</span>
+                  <select
+                    aria-label="Sélectionner le customer à modifier"
+                    value={editingCustomerNodeId || ''}
+                    onChange={(e) => {
+                      const found = orgNodes.find((n) => n.id === e.target.value);
+                      if (found) loadCustomerNodeIntoPanel(found);
+                    }}
+                    className="flex-1 h-[22px] px-1.5 text-[11px] border border-amber-300 rounded bg-white text-slate-900"
+                  >
+                    {orgNodes.map((branch) => (
+                      <option key={branch.id} value={branch.id}>
+                        {branch.customer} ({branch.factory} · {branch.merchandiser})
+                      </option>
+                    ))}
+                  </select>
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                  <label className="block text-[10px] font-medium text-slate-700 mb-0.5 leading-tight">
                     Nom du Customer *
                   </label>
                   <input
@@ -863,7 +1027,7 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                     value={custFormName}
                     onChange={(e) => setCustFormName(e.target.value)}
                     placeholder="ex: Celio Mens + Ladies"
-                    className="w-full h-[30px] px-2.5 py-1 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                    className="w-full h-[22px] px-1.5 py-0 text-[11px] border border-slate-300 rounded bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
                   />
                 </div>
 
@@ -1023,14 +1187,14 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-1">
+              <div className="flex items-center justify-end gap-1.5 pt-0.5">
                 <button
                   type="button"
                   onClick={() => {
                     setCustomerPanelMode('none');
                     setEditingCustomerNodeId(null);
                   }}
-                  className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 cursor-pointer"
+                  className="px-2.5 py-1 text-[11px] font-medium text-slate-700 bg-white border border-slate-300 rounded hover:bg-slate-50 cursor-pointer"
                 >
                   Annuler
                 </button>
@@ -1038,34 +1202,34 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                   type="button"
                   disabled={customerActionBusy}
                   onClick={handleConfirmCustomerPanel}
-                  className={`inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white rounded-md disabled:opacity-50 cursor-pointer ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-white rounded disabled:opacity-50 cursor-pointer ${
                     customerPanelMode === 'edit'
                       ? 'bg-amber-600 hover:bg-amber-700'
                       : 'bg-indigo-700 hover:bg-indigo-800'
                   }`}
                 >
                   {customerPanelMode === 'edit' ? (
-                    <Check className="w-3.5 h-3.5" />
+                    <Check className="w-3 h-3" />
                   ) : (
-                    <Plus className="w-3.5 h-3.5" />
+                    <Plus className="w-3 h-3" />
                   )}
                   {customerActionBusy
                     ? 'Enregistrement...'
                     : customerPanelMode === 'edit'
-                    ? 'Enregistrer les modifications'
-                    : 'Ajouter le customer'}
+                    ? 'Enregistrer'
+                    : 'Ajouter'}
                 </button>
               </div>
             </div>
           )}
 
           {matchingBranches.length > 1 && (
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
-              <div className="flex items-center gap-2 text-xs font-medium text-slate-700">
-                <GitBranch className="w-3.5 h-3.5 text-blue-700" />
-                <span>Ce client existe sur plusieurs usines/équipes — choisissez la branche :</span>
+            <div className="p-2 bg-slate-50 border border-slate-200 rounded space-y-1">
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-700">
+                <GitBranch className="w-3 h-3 text-blue-700" />
+                <span>Ce client existe sur plusieurs usines/équipes :</span>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-1.5">
                 {matchingBranches.map((branch) => {
                   const selected =
                     branch.factory === factory &&
@@ -1077,13 +1241,13 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                       type="button"
                       disabled={isLocked}
                       onClick={() => applyBranch(branch)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-lg border transition-colors cursor-pointer ${
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] rounded border transition-colors cursor-pointer ${
                         selected
                           ? 'bg-slate-900 text-white border-slate-900'
                           : 'bg-white text-slate-700 border-slate-300 hover:border-slate-900'
                       }`}
                     >
-                      {selected && <Check className="w-3 h-3" />}
+                      {selected && <Check className="w-2.5 h-2.5" />}
                       <span>
                         {branch.salesExecutive} · {branch.merchandisingManager} · {branch.factory} ·{' '}
                         {branch.merchandiser}
@@ -1095,41 +1259,42 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
             </div>
           )}
 
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
-              Style <span className="text-red-600">*</span>
-            </label>
-            <input
-              type="text"
-              required
-              disabled={isLocked}
-              maxLength={FIELD_LIMITS.style}
-              placeholder="ex: KWAY 244, Arneta Shirt"
-              value={style}
-              onChange={(e) => setStyle(e.target.value)}
-              className="w-full h-[34px] px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
-            />
-          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+            <div className="sm:col-span-5">
+              <label className="block text-[10px] font-medium text-slate-700 mb-0.5 leading-tight">
+                Style <span className="text-red-600">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                disabled={isLocked}
+                maxLength={FIELD_LIMITS.style}
+                placeholder="ex: KWAY 244, Arneta Shirt"
+                value={style}
+                onChange={(e) => setStyle(e.target.value)}
+                className="w-full h-[24px] px-2 py-0.5 text-[11px] border border-slate-300 rounded bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+              />
+            </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                CU (Consommation)
+            <div className="sm:col-span-2">
+              <label className="block text-[10px] font-medium text-slate-700 mb-0.5 leading-tight">
+                CU (Conso.)
               </label>
               <input
                 type="number"
                 step="0.01"
                 min="0"
                 disabled={isLocked}
-                placeholder="ex: 1.70"
+                placeholder="1.70"
                 value={cu}
                 onChange={(e) => setCu(e.target.value)}
-                className="w-full h-[34px] px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 font-mono-tabular focus:outline-none focus:border-indigo-700"
+                className="w-full h-[24px] px-2 py-0.5 text-[11px] border border-slate-300 rounded bg-white text-slate-900 font-mono-tabular focus:outline-none focus:border-indigo-700"
               />
             </div>
 
             <CrudComboField
-              className="sm:col-span-2"
+              compact
+              className="sm:col-span-5"
               label="Type Fabric"
               disabled={isLocked}
               value={fabricType}
@@ -1146,31 +1311,48 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
-              Lien URL (capture / dossier technique)
-            </label>
-            <div className="relative">
-              <Link2 className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label className="block text-[10px] font-medium text-slate-700 mb-0.5 leading-tight">
+                Lien URL (capture / dossier technique)
+              </label>
+              <div className="relative">
+                <Link2 className="w-3 h-3 text-slate-400 absolute left-2 top-1/2 -translate-y-1/2" />
+                <input
+                  type="url"
+                  disabled={isLocked}
+                  maxLength={FIELD_LIMITS.url}
+                  placeholder="https://prnt.sc/..."
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  className="w-full h-[24px] pl-6 pr-2 py-0.5 text-[11px] border border-slate-300 rounded bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-medium text-slate-700 mb-0.5 leading-tight">
+                Remarque / Note interne
+              </label>
               <input
-                type="url"
+                type="text"
                 disabled={isLocked}
-                maxLength={FIELD_LIMITS.url}
-                placeholder="https://prnt.sc/..."
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                className="w-full h-[34px] pl-9 pr-3 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                maxLength={FIELD_LIMITS.notes}
+                placeholder="Précision optionnelle..."
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className="w-full h-[24px] px-2 py-0.5 text-[11px] border border-slate-300 rounded bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
               />
             </div>
           </div>
 
-          <div className="pt-3 border-t border-slate-200 space-y-3">
+          <div className="pt-2 border-t border-slate-200 space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-800">
-                Rattachement Généalogique & Tech (auto-complété ou ajustable)
+              <span className="text-[11px] font-semibold text-slate-800">
+                Rattachement Généalogique & Tech (auto-enregistré)
               </span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
               <CrudComboField
                 compact
                 label="Sales Executive"
@@ -1240,7 +1422,7 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                 suggestions={orgSuggestions.garmentTechs}
                 datalistId="entry-gt-list"
                 maxLength={FIELD_LIMITS.garmentTech}
-                placeholder="Sélectionner ou ajouter..."
+                placeholder="Sélectionner ou saisir..."
                 showFactoryInCrud
                 defaultFactory={factory || 'TANA'}
                 getCurrentFactory={(name) =>
@@ -1271,7 +1453,7 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                 suggestions={orgSuggestions.patternTechs}
                 datalistId="entry-pt-list"
                 maxLength={FIELD_LIMITS.patternTech}
-                placeholder="Sélectionner ou ajouter..."
+                placeholder="Sélectionner ou saisir..."
                 showFactoryInCrud
                 defaultFactory={factory || 'TANA'}
                 getCurrentFactory={(name) =>
@@ -1310,26 +1492,11 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
-              Remarque / Note interne
-            </label>
-            <input
-              type="text"
-              disabled={isLocked}
-              maxLength={FIELD_LIMITS.notes}
-              placeholder="Précision optionnelle..."
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="w-full h-[34px] px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
-            />
-          </div>
-
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
+              className="px-3 py-1 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded hover:bg-slate-50 transition-colors cursor-pointer"
             >
               Annuler
             </button>
@@ -1337,7 +1504,7 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-4 py-2 text-sm font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 disabled:opacity-50 transition-colors cursor-pointer"
+                className="px-3 py-1 text-xs font-medium text-white bg-slate-900 rounded hover:bg-slate-800 disabled:opacity-50 transition-colors cursor-pointer"
               >
                 {submitting
                   ? 'Enregistrement...'
@@ -1352,4 +1519,3 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
     </div>
   );
 };
-

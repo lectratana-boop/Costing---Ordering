@@ -132,7 +132,11 @@ export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
           className={`py-0.5 px-1.5 text-[13px] whitespace-nowrap border-r border-slate-200 font-semibold ${
             entry.entryType === 'Costing'
               ? 'bg-sky-100/65 text-blue-900'
-              : 'bg-emerald-100/65 text-emerald-900'
+              : entry.entryType === 'Ordering'
+              ? 'bg-emerald-100/65 text-emerald-900'
+              : entry.entryType === 'Lining'
+              ? 'bg-amber-100/70 text-amber-900'
+              : 'bg-violet-100/70 text-violet-900'
           }`}
         >
           {entry.entryType}
@@ -300,6 +304,8 @@ export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
           const isCurrentWeek = weekStart === currentWeekStartIso;
           const weekCostings = weekEntries.filter((e) => e.entryType === 'Costing').length;
           const weekOrderings = weekEntries.filter((e) => e.entryType === 'Ordering').length;
+          const weekLinings = weekEntries.filter((e) => e.entryType === 'Lining').length;
+          const weekContrasts = weekEntries.filter((e) => e.entryType === 'Contrast').length;
           const weekDone = weekEntries.filter(
             (e) => e.status === 'Terminé' || e.status === 'Validé'
           ).length;
@@ -326,12 +332,24 @@ export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
                     · {isCurrentWeek ? 'Semaine en cours' : 'Archive'}
                   </span>
                 </div>
-                <div className="flex items-center gap-2 text-xs text-slate-800 tabular-nums font-medium">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-800 tabular-nums font-medium">
                   <span>{weekEntries.length} fiche{weekEntries.length > 1 ? 's' : ''}</span>
                   <span aria-hidden="true">·</span>
                   <span className="text-blue-900">{weekCostings} Costing</span>
                   <span aria-hidden="true">·</span>
                   <span className="text-emerald-900">{weekOrderings} Ordering</span>
+                  {weekLinings > 0 && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="text-amber-900">{weekLinings} Lining</span>
+                    </>
+                  )}
+                  {weekContrasts > 0 && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="text-violet-900">{weekContrasts} Contrast</span>
+                    </>
+                  )}
                   <span aria-hidden="true">·</span>
                   <span className="text-indigo-900 font-semibold">{weekDone} fini(s)</span>
                 </div>
@@ -356,6 +374,8 @@ export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
         {groupedByDate.map(([dateKey, dayEntries], dayIdx) => {
           const dayCostings = dayEntries.filter((e) => e.entryType === 'Costing').length;
           const dayOrderings = dayEntries.filter((e) => e.entryType === 'Ordering').length;
+          const dayLinings = dayEntries.filter((e) => e.entryType === 'Lining').length;
+          const dayContrasts = dayEntries.filter((e) => e.entryType === 'Contrast').length;
           const dayDone = dayEntries.filter(
             (e) => e.status === 'Terminé' || e.status === 'Validé'
           ).length;
@@ -375,12 +395,24 @@ export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
                     {formatShortDate(dateKey)}
                   </span>
                 </div>
-                <div className="flex items-center gap-2 text-xs text-slate-800 tabular-nums font-medium">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-800 tabular-nums font-medium">
                   <span>{dayEntries.length} fiche{dayEntries.length > 1 ? 's' : ''}</span>
                   <span aria-hidden="true">·</span>
                   <span className="text-blue-900">{dayCostings} Costing</span>
                   <span aria-hidden="true">·</span>
                   <span className="text-emerald-900">{dayOrderings} Ordering</span>
+                  {dayLinings > 0 && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="text-amber-900">{dayLinings} Lining</span>
+                    </>
+                  )}
+                  {dayContrasts > 0 && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="text-violet-900">{dayContrasts} Contrast</span>
+                    </>
+                  )}
                   <span aria-hidden="true">·</span>
                   <span className="text-indigo-900 font-semibold">{dayDone} fini(s)</span>
                 </div>

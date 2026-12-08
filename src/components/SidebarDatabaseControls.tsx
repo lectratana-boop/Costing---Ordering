@@ -148,13 +148,13 @@ export const SidebarDatabaseControls: React.FC<SidebarDatabaseControlsProps> = (
         )}
 
         {/* Segmented Type Filter */}
-        <div className="grid grid-cols-3 gap-0.5 p-0.5 bg-sky-100/70 border border-sky-200 rounded-lg">
-          {(['ALL', 'Costing', 'Ordering'] as const).map((t) => (
+        <div className="grid grid-cols-5 gap-0.5 p-0.5 bg-sky-100/70 border border-sky-200 rounded-lg">
+          {(['ALL', 'Costing', 'Ordering', 'Lining', 'Contrast'] as const).map((t) => (
             <button
               key={t}
               type="button"
               onClick={() => onChangeFilters({ typeFilter: t })}
-              className={`py-1 text-[11px] font-medium rounded-md transition-all cursor-pointer whitespace-nowrap ${
+              className={`py-1 px-0.5 text-[10px] font-medium rounded-md transition-all cursor-pointer whitespace-nowrap truncate ${
                 filters.typeFilter === t
                   ? 'bg-white text-slate-900 shadow-[0_1px_0_0_#cbd5e1]'
                   : 'text-slate-700 hover:text-slate-900'

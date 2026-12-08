@@ -1,7 +1,7 @@
 # Security Specification — Cost - Ord
 
 ## 1. Data Invariants
-1. **Owner Integrity**: Every `/costOrdEntries/{entryId}`, `/orgNodes/{nodeId}`, `/techMembers/{memberId}`, and `/techRelations/{relationId}` document MUST carry an `ownerId` matching `request.auth.uid` on creation, and `ownerId` is immutable on update.
+1. **Owner Integrity**: Every `/costOrdEntries/{entryId}`, `/orgNodes/{nodeId}`, `/techMembers/{memberId}`, `/techRelations/{relationId}`, and `/pendingTasks/{taskId}` document MUST carry an `ownerId` matching `request.auth.uid` on creation, and `ownerId` is immutable on update.
 2. **Verified Identity**: All write operations require `request.auth != null && request.auth.token.email_verified == true`.
 3. **Role Protection**: Regular users registering at `/users/{userId}` can only create their profile with `role == 'member'` and cannot escalate to `'admin'` (`lectratana@gmail.com` is the verified admin email).
 4. **PII Isolation**: User email addresses are stored exclusively in `/users/{userId}/private/{docId}`, readable and writable only by the owning user or the verified admin.

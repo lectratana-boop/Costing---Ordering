@@ -1,5 +1,6 @@
-export type EntryType = 'Costing' | 'Ordering';
+export type EntryType = 'Costing' | 'Ordering' | 'Lining' | 'Contrast';
 export type EntryStatus = 'En cours' | 'Terminé' | 'Validé';
+export type PendingTaskStatus = 'En cours' | 'Terminé';
 
 export type EntrySearchCategory =
   | 'all'
@@ -79,6 +80,17 @@ export interface CostOrdEntry {
   factory: string;
   merchandiser: string;
   notes: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface PendingTask {
+  id: string;
+  ownerId: string;
+  customer: string;
+  style: string;
+  quantity: number;
+  status: PendingTaskStatus;
   createdAt?: unknown;
   updatedAt?: unknown;
 }

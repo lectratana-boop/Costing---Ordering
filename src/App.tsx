@@ -41,6 +41,8 @@ import {
   DesignTheme,
   EntryStatus,
   OrgNode,
+  PendingTask,
+  PendingTaskStatus,
   TechMember,
   TechRelation,
   TechRoleType,
@@ -66,11 +68,13 @@ import { EntryFormModal } from './components/EntryFormModal';
 import { EditableOrgField, OrgNodeModal } from './components/OrgNodeModal';
 import { TechListsModal } from './components/TechListsModal';
 import { LoginPage } from './components/LoginPage';
+import { PendingTasksPanel } from './components/PendingTasksPanel';
 
 const LOCAL_ENTRIES_KEY = 'cost_ord_preview_entries_v2';
 const LOCAL_ORG_KEY = 'cost_ord_preview_org_v3';
 const LOCAL_TECH_KEY = 'cost_ord_preview_tech_v2';
 const LOCAL_TECH_REL_KEY = 'cost_ord_preview_rel_v1';
+const LOCAL_PENDING_KEY = 'cost_ord_preview_pending_v1';
 
 function createSafeId(prefix: string): string {
   const rand = Math.random().toString(36).slice(2, 10);
@@ -188,11 +192,15 @@ export default function App() {
   const [localTechRelations, setLocalTechRelations] = useState<TechRelation[]>(() =>
     loadLocal(LOCAL_TECH_REL_KEY, () => buildSeedTechRelations('local-preview'))
   );
+  const [localPendingTasks, setLocalPendingTasks] = useState<PendingTask[]>(() =>
+    loadLocal(LOCAL_PENDING_KEY, () => [])
+  );
 
   const [cloudEntries, setCloudEntries] = useState<CostOrdEntry[]>([]);
   const [cloudOrgNodes, setCloudOrgNodes] = useState<OrgNode[]>([]);
   const [cloudTechMembers, setCloudTechMembers] = useState<TechMember[]>([]);
   const [cloudTechRelations, setCloudTechRelations] = useState<TechRelation[]>([]);
+  const [cloudPendingTasks, setCloudPendingTasks] = useState<PendingTask[]>([]);
   const seededUidRef = useRef<string | null>(null);
   const seededTechMemberUidRef = useRef<string | null>(null);
   const seededTechRelUidRef = useRef<string | null>(null);
@@ -227,6 +235,7 @@ export default function App() {
   const orgNodes = canUseCloudDb ? cloudOrgNodes : localOrgNodes;
   const techMembers = canUseCloudDb ? cloudTechMembers : localTechMembers;
   const techRelations = canUseCloudDb ? cloudTechRelations : localTechRelations;
+  const pendingTasks = canUseCloudDb ? cloudPendingTasks : localPendingTasks;
 
   const currentWeekStartIso = getCurrentWeekStartIso();
 
@@ -511,6 +520,14 @@ export default function App() {
   }, [localTechRelations]);
 
   useEffect(() => {
+    try {
+      localStorage.setItem(LOCAL_PENDING_KEY, JSON.stringify(localPendingTasks));
+    } catch {
+      // ignore
+    }
+  }, [localPendingTasks]);
+
+  useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
       setAuthReady(true);
@@ -523,6 +540,7 @@ export default function App() {
         setCloudOrgNodes([]);
         setCloudTechMembers([]);
         setCloudTechRelations([]);
+        setCloudPendingTasks([]);
         return;
       }
 
@@ -588,6 +606,10 @@ export default function App() {
     const techRelationsQuery = adminAccess
       ? query(collection(db, 'techRelations'))
       : query(collection(db, 'techRelations'), where('ownerId', '==', user.uid));
+
+    const pendingTasksQuery = adminAccess
+      ? query(collection(db, 'pendingTasks'))
+      : query(collection(db, 'pendingTasks'), where('ownerId', '==', user.uid));
 
     const unsubOrg = onSnapshot(
       orgQuery,
@@ -664,11 +686,26 @@ export default function App() {
       }
     );
 
+    const unsubPendingTasks = onSnapshot(
+      pendingTasksQuery,
+      (snapshot) => {
+        const rows: PendingTask[] = snapshot.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<PendingTask, 'id'>),
+        }));
+        setCloudPendingTasks(rows);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, 'pendingTasks');
+      }
+    );
+
     return () => {
       unsubOrg();
       unsubEntries();
       unsubTech();
       unsubTechRelations();
+      unsubPendingTasks();
     };
   }, [authReady, user]);
 
@@ -1407,6 +1444,132 @@ export default function App() {
     }
   };
 
+  const handleRenameEntryField = async (
+    field: 'season' | 'fabricType',
+    oldValue: string,
+    newValue: string
+  ) => {
+    const oldNorm = normalizeText(oldValue);
+    if (!oldNorm || oldNorm === normalizeText(newValue)) return;
+
+    const matchingEntries = entries.filter(
+      (e) =>
+        normalizeText(e[field] || '') === oldNorm &&
+        (isAdmin || e.status !== 'Validé')
+    );
+    if (matchingEntries.length === 0) return;
+
+    if (!canUseCloudDb || !user) {
+      setLocalEntries((prev) =>
+        prev.map((e) =>
+          normalizeText(e[field] || '') === oldNorm && (isAdmin || e.status !== 'Validé')
+            ? { ...e, [field]: newValue }
+            : e
+        )
+      );
+      showToast(`« ${oldValue} » renommé en « ${newValue} ».`);
+      return;
+    }
+
+    try {
+      const batch = writeBatch(db);
+      matchingEntries.forEach((e) => {
+        batch.update(doc(db, 'costOrdEntries', e.id), {
+          [field]: newValue,
+          updatedAt: serverTimestamp(),
+        });
+      });
+      await batch.commit();
+      showToast(`« ${oldValue} » renommé en « ${newValue} ».`);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `costOrdEntries/${matchingEntries[0].id}`);
+    }
+  };
+
+  const handleAddPendingTask = async (payload: {
+    customer: string;
+    style: string;
+    quantity: number;
+    status: PendingTaskStatus;
+  }) => {
+    if (!canUseCloudDb || !user) {
+      const newTask: PendingTask = {
+        id: createSafeId('task'),
+        ownerId: 'local-preview',
+        ...payload,
+      };
+      setLocalPendingTasks((prev) => [newTask, ...prev]);
+      showToast('Tâche pending ajoutée.');
+      return;
+    }
+
+    const newId = createSafeId('task');
+    try {
+      await setDoc(doc(db, 'pendingTasks', newId), {
+        ownerId: user.uid,
+        ...payload,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      showToast('Tâche pending enregistrée.');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, `pendingTasks/${newId}`);
+    }
+  };
+
+  const handleUpdatePendingTask = async (
+    taskId: string,
+    payload: {
+      customer: string;
+      style: string;
+      quantity: number;
+      status: PendingTaskStatus;
+    }
+  ) => {
+    if (!canUseCloudDb || !user) {
+      setLocalPendingTasks((prev) =>
+        prev.map((t) => (t.id === taskId ? { ...t, ...payload } : t))
+      );
+      showToast('Tâche pending mise à jour.');
+      return;
+    }
+
+    try {
+      await updateDoc(doc(db, 'pendingTasks', taskId), {
+        ...payload,
+        updatedAt: serverTimestamp(),
+      });
+      showToast('Tâche pending mise à jour.');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `pendingTasks/${taskId}`);
+    }
+  };
+
+  const handleTogglePendingTaskStatus = async (task: PendingTask) => {
+    const nextStatus: PendingTaskStatus = task.status === 'Terminé' ? 'En cours' : 'Terminé';
+    await handleUpdatePendingTask(task.id, {
+      customer: task.customer,
+      style: task.style,
+      quantity: task.quantity,
+      status: nextStatus,
+    });
+  };
+
+  const handleDeletePendingTask = async (task: PendingTask) => {
+    if (!canUseCloudDb || !user) {
+      setLocalPendingTasks((prev) => prev.filter((t) => t.id !== task.id));
+      showToast('Tâche pending supprimée.');
+      return;
+    }
+
+    try {
+      await deleteDoc(doc(db, 'pendingTasks', task.id));
+      showToast('Tâche pending supprimée.');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `pendingTasks/${task.id}`);
+    }
+  };
+
   const handleClearOrgField = async (
     field: 'salesManager' | 'customerMens' | 'customerLadies',
     value: string
@@ -1900,66 +2063,79 @@ export default function App() {
           </div>
         )}
 
-        {/* Main Workspace Content (Starts directly with table) */}
-        <main className="flex-1 p-3 lg:p-4 max-w-[1440px] w-full mx-auto">
-          {loadingData && canUseCloudDb && entries.length === 0 ? (
-            <div className="space-y-3">
-              <div className="h-20 bg-white border border-slate-200 rounded-xl animate-pulse" />
-              <div className="h-56 bg-white border border-slate-200 rounded-xl animate-pulse" />
-            </div>
-          ) : (
-            <>
-              {activeTab === 'database' && (
-                <DailyDatabaseView
-                  filteredEntries={filteredEntries}
-                  groupedByWeek={groupedByWeek}
-                  groupedByDate={groupedByDate}
-                  groupMode={dbFilters.groupMode}
-                  periodScope={dbFilters.periodScope}
-                  currentWeekStartIso={currentWeekStartIso}
-                  isSearchExpandingArchives={isSearchExpandingArchives}
-                  hasFilters={hasDbFilters}
-                  isAdmin={isAdmin}
-                  onResetFilters={handleResetDbFilters}
-                  onAddNew={() => openNewEntryModal()}
-                  onEditEntry={openEditEntryModal}
-                  onDuplicateEntry={handleDuplicateEntry}
-                  onDeleteEntry={handleDeleteEntry}
-                  onUpdateStatus={handleUpdateStatus}
-                />
-              )}
+        {/* Main Workspace Content (Left Main Workspace + Right Pending Tasks below Déconnexion) */}
+        <main className="flex-1 p-2.5 lg:p-3.5 max-w-[1600px] w-full mx-auto flex flex-col lg:flex-row items-start gap-3">
+          <div className="flex-1 min-w-0 w-full">
+            {loadingData && canUseCloudDb && entries.length === 0 ? (
+              <div className="space-y-3">
+                <div className="h-20 bg-white border border-slate-200 rounded-xl animate-pulse" />
+                <div className="h-56 bg-white border border-slate-200 rounded-xl animate-pulse" />
+              </div>
+            ) : (
+              <>
+                {activeTab === 'database' && (
+                  <DailyDatabaseView
+                    filteredEntries={filteredEntries}
+                    groupedByWeek={groupedByWeek}
+                    groupedByDate={groupedByDate}
+                    groupMode={dbFilters.groupMode}
+                    periodScope={dbFilters.periodScope}
+                    currentWeekStartIso={currentWeekStartIso}
+                    isSearchExpandingArchives={isSearchExpandingArchives}
+                    hasFilters={hasDbFilters}
+                    isAdmin={isAdmin}
+                    onResetFilters={handleResetDbFilters}
+                    onAddNew={() => openNewEntryModal()}
+                    onEditEntry={openEditEntryModal}
+                    onDuplicateEntry={handleDuplicateEntry}
+                    onDeleteEntry={handleDeleteEntry}
+                    onUpdateStatus={handleUpdateStatus}
+                  />
+                )}
 
-              {activeTab === 'genealogy' && (
-                <GenealogyExplorer
-                  orgNodes={orgNodes}
-                  techMembers={techMembers}
-                  techRelations={techRelations}
-                  entries={entries}
-                  onAddOrgNode={() => {
-                    setEditingOrgNode(null);
-                    setOrgModalOpen(true);
-                  }}
-                  onOpenTechListsModal={() => setTechModalOpen(true)}
-                  onEditOrgNode={(node) => {
-                    setEditingOrgNode(node);
-                    setOrgModalOpen(true);
-                  }}
-                  onDeleteOrgNode={handleDeleteOrgNode}
-                  onCreateEntryForLineage={(node) => openNewEntryModal(node)}
-                  onOpenEntry={openEditEntryModal}
-                />
-              )}
+                {activeTab === 'genealogy' && (
+                  <GenealogyExplorer
+                    orgNodes={orgNodes}
+                    techMembers={techMembers}
+                    techRelations={techRelations}
+                    entries={entries}
+                    onAddOrgNode={() => {
+                      setEditingOrgNode(null);
+                      setOrgModalOpen(true);
+                    }}
+                    onOpenTechListsModal={() => setTechModalOpen(true)}
+                    onEditOrgNode={(node) => {
+                      setEditingOrgNode(node);
+                      setOrgModalOpen(true);
+                    }}
+                    onDeleteOrgNode={handleDeleteOrgNode}
+                    onCreateEntryForLineage={(node) => openNewEntryModal(node)}
+                    onOpenEntry={openEditEntryModal}
+                  />
+                )}
 
-              {activeTab === 'summary' && (
-                <TeamFactorySummary
-                  orgNodes={orgNodes}
-                  entries={entries}
-                  onInspectInDatabase={() => setActiveTab('database')}
-                  onInspectInGenealogy={() => setActiveTab('genealogy')}
-                />
-              )}
-            </>
-          )}
+                {activeTab === 'summary' && (
+                  <TeamFactorySummary
+                    orgNodes={orgNodes}
+                    entries={entries}
+                    onInspectInDatabase={() => setActiveTab('database')}
+                    onInspectInGenealogy={() => setActiveTab('genealogy')}
+                  />
+                )}
+              </>
+            )}
+          </div>
+
+          <PendingTasksPanel
+            tasks={pendingTasks}
+            customerSuggestions={Array.from(
+              new Set(orgNodes.map((n) => n.customer).filter(Boolean))
+            ).sort((a, b) => a.localeCompare(b, 'fr'))}
+            onAddTask={handleAddPendingTask}
+            onUpdateTask={handleUpdatePendingTask}
+            onToggleStatus={handleTogglePendingTaskStatus}
+            onDeleteTask={handleDeletePendingTask}
+          />
         </main>
       </div>
 
@@ -1975,11 +2151,13 @@ export default function App() {
         onUpdateTechMember={handleUpdateTechMember}
         onDeleteTechMemberByName={handleDeleteTechMemberByName}
         onRenameOrgField={handleRenameOrgField}
+        onRenameEntryField={handleRenameEntryField}
         onClearOrgField={handleClearOrgField}
         initialEntry={editingEntry}
         prefillLineage={prefillLineage}
         orgNodes={orgNodes}
         techMembers={techMembers}
+        techRelations={techRelations}
         entries={entries}
         isAdmin={isAdmin}
       />
