@@ -743,19 +743,19 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-[2px] p-2 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[3px] p-2 overflow-y-auto">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="entry-modal-title"
-        className="bg-white border border-slate-200 rounded-xl w-full max-w-2xl overflow-hidden my-3 shadow-xl"
+        className="bg-white border border-slate-200/90 rounded-2xl w-full max-w-2xl overflow-hidden my-3 surface-3d"
       >
-        <div className="flex items-center justify-between px-4 py-2 border-b border-slate-200 bg-slate-50/70">
+        <div className="flex items-center justify-between px-4 py-2.5 border-b border-blue-900/60 table-head-3d">
           <div className="min-w-0">
-            <h2 id="entry-modal-title" className="text-sm font-semibold text-slate-900 leading-tight">
+            <h2 id="entry-modal-title" className="text-sm font-semibold text-white leading-tight">
               {initialEntry ? 'Modifier la fiche Cost - Ord' : 'Nouvelle entrée Cost - Ord'}
             </h2>
-            <p className="text-[10px] text-slate-500 truncate">
+            <p className="text-[10px] text-blue-100/85 truncate">
               Costing, Ordering, Lining ou Contrast — ajout, modification et suppression directe sur chaque liste.
             </p>
           </div>
@@ -763,7 +763,7 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Fermer"
-            className="p-1 text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 rounded transition-colors cursor-pointer shrink-0"
+            className="p-1 text-blue-100 hover:text-white hover:bg-white/15 rounded-lg transition-colors cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -925,22 +925,30 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
               <label className="block text-[10px] font-medium text-slate-700 mb-0.5 leading-tight">
                 Statut journalier
               </label>
-              <div className="grid grid-cols-3 gap-0.5 p-0.5 bg-slate-100 rounded h-[24px]">
-                {(['En cours', 'Terminé', 'Validé'] as EntryStatus[]).map((st) => (
-                  <button
-                    key={st}
-                    type="button"
-                    disabled={isLocked}
-                    onClick={() => setStatus(st)}
-                    className={`text-[10px] font-medium rounded transition-colors cursor-pointer whitespace-nowrap leading-none ${
-                      status === st
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {st}
-                  </button>
-                ))}
+              <div className="grid grid-cols-3 gap-0.5 p-0.5 bg-slate-100 rounded-lg h-[24px] border border-slate-200">
+                {(['En cours', 'Terminé', 'Validé'] as EntryStatus[]).map((st) => {
+                  const activeCls =
+                    st === 'En cours'
+                      ? 'bg-gradient-to-b from-amber-100 to-orange-200 text-amber-950 border border-amber-400 shadow-xs'
+                      : st === 'Terminé'
+                      ? 'bg-gradient-to-b from-emerald-100 to-emerald-200 text-emerald-950 border border-emerald-400 shadow-xs'
+                      : 'bg-gradient-to-b from-emerald-500 to-emerald-700 text-white border border-emerald-700 shadow-xs';
+                  return (
+                    <button
+                      key={st}
+                      type="button"
+                      disabled={isLocked}
+                      onClick={() => setStatus(st)}
+                      className={`text-[10px] font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap leading-none ${
+                        status === st
+                          ? activeCls
+                          : 'text-slate-600 hover:text-slate-900 border border-transparent'
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -1212,10 +1220,10 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                   type="button"
                   disabled={customerActionBusy}
                   onClick={handleConfirmCustomerPanel}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-white rounded disabled:opacity-50 cursor-pointer ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-lg disabled:opacity-50 cursor-pointer ${
                     customerPanelMode === 'edit'
-                      ? 'bg-amber-600 hover:bg-amber-700'
-                      : 'bg-indigo-700 hover:bg-indigo-800'
+                      ? 'bg-gradient-to-b from-amber-500 to-amber-600 text-white shadow-[0_2px_0_0_#b45309] hover:brightness-105'
+                      : 'btn-3d-electric'
                   }`}
                 >
                   {customerPanelMode === 'edit' ? (
@@ -1502,11 +1510,11 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
+          <div className="flex items-center justify-end gap-2 pt-2.5 border-t border-slate-200">
             <button
               type="button"
               onClick={onClose}
-              className="px-3 py-1 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded hover:bg-slate-50 transition-colors cursor-pointer"
+              className="px-3.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 btn-3d-light transition-colors cursor-pointer"
             >
               Annuler
             </button>
@@ -1514,7 +1522,7 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-3 py-1 text-xs font-medium text-white bg-slate-900 rounded hover:bg-slate-800 disabled:opacity-50 transition-colors cursor-pointer"
+                className="px-4 py-1.5 text-xs font-semibold rounded-xl btn-3d-electric disabled:opacity-50 cursor-pointer"
               >
                 {submitting
                   ? 'Enregistrement...'

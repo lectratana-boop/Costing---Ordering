@@ -65,6 +65,13 @@ interface DraftAssignment {
   customerLadies: string;
 }
 
+const PASTEL_ROW_CLASSES = [
+  'bg-white',
+  'bg-sky-50/85',
+  'bg-pink-50/80',
+  'bg-violet-50/85',
+];
+
 export const TechListsModal: React.FC<TechListsModalProps> = ({
   isOpen,
   onClose,
@@ -380,12 +387,12 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-[2px] p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[3px] p-4 overflow-y-auto">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="tech-lists-modal-title"
-        className="bg-white border border-slate-300 rounded-xl w-full max-w-5xl overflow-hidden my-6 shadow-2xl flex flex-col max-h-[88vh]"
+        className="bg-white border border-slate-200/90 rounded-2xl w-full max-w-5xl overflow-hidden my-6 surface-3d flex flex-col max-h-[88vh]"
       >
         <datalist id="modal-gt-options">
           {allGarmentTechNames.map((n) => <option key={n} value={n} />)}
@@ -394,12 +401,12 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
           {allPatternTechNames.map((n) => <option key={n} value={n} />)}
         </datalist>
 
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-gradient-to-r from-sky-50 via-indigo-50 to-emerald-50 shrink-0">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-blue-900/60 table-head-3d shrink-0">
           <div>
-            <h2 id="tech-lists-modal-title" className="text-lg font-semibold text-slate-900">
+            <h2 id="tech-lists-modal-title" className="text-lg font-semibold text-white">
               Mettre à jour Garment Tech, Pattern Tech & Mens / Ladies
             </h2>
-            <p className="text-xs text-slate-600 mt-0.5">
+            <p className="text-xs text-blue-100/85 mt-0.5">
               Gérez la matrice Pattern Tech / Garment Tech ↔ Customer Ladies / Mens, les listes de spécialistes et les affectations.
             </p>
           </div>
@@ -407,21 +414,21 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Fermer"
-            className="p-2 text-slate-500 hover:text-slate-900 hover:bg-white rounded-lg transition-colors cursor-pointer"
+            className="p-2 text-blue-100 hover:text-white hover:bg-white/15 rounded-xl transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="px-6 pt-3 pb-2 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0 bg-white">
-          <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-lg">
+        <div className="px-6 pt-3 pb-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0 bg-slate-50/70">
+          <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-200/75 border border-slate-200 rounded-xl">
             <button
               type="button"
               onClick={() => setActiveTab('relations')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                 activeTab === 'relations'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#0d2149] text-white shadow-sm'
+                  : 'text-slate-700 hover:text-slate-900 hover:bg-white/70'
               }`}
             >
               <GitBranch className="w-3.5 h-3.5" />
@@ -430,10 +437,10 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('roster')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                 activeTab === 'roster'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#0d2149] text-white shadow-sm'
+                  : 'text-slate-700 hover:text-slate-900 hover:bg-white/70'
               }`}
             >
               <Scissors className="w-3.5 h-3.5" />
@@ -444,10 +451,10 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('assign')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                 activeTab === 'assign'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#0d2149] text-white shadow-sm'
+                  : 'text-slate-700 hover:text-slate-900 hover:bg-white/70'
               }`}
             >
               <Users className="w-3.5 h-3.5" />
@@ -464,14 +471,14 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Filtrer customer, merch..."
-                  className="pl-8 pr-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-slate-50 focus:bg-white focus:outline-none focus:border-slate-900"
+                  className="pl-8 pr-3 py-1.5 text-xs border border-slate-300 rounded-xl bg-white focus:outline-none focus:border-blue-600"
                 />
               </div>
               <select
                 aria-label="Filtrer par factorie"
                 value={factoryFilter}
                 onChange={(e) => setFactoryFilter(e.target.value)}
-                className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-slate-900"
+                className="px-2.5 py-1.5 text-xs border border-slate-300 rounded-xl bg-white text-slate-900 focus:outline-none focus:border-blue-600"
               >
                 <option value="ALL">Toutes factories</option>
                 {factories.map((f) => (
@@ -504,10 +511,10 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
             <div className="space-y-4">
               <form
                 onSubmit={handleSaveRelationSubmit}
-                className="p-3.5 bg-indigo-50/60 border border-indigo-200 rounded-xl space-y-2.5"
+                className="p-4 bg-gradient-to-r from-sky-50/90 via-blue-50/85 to-violet-50/85 border border-blue-200/80 rounded-2xl space-y-2.5 shadow-sm"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-indigo-950">
+                  <span className="text-xs font-semibold text-[#0d2149]">
                     {editingRelId
                       ? 'Modifier la ligne sélectionnée'
                       : 'Ajouter une relation Pattern Tech / Garment Tech ↔ Customer Ladies / Mens'}
@@ -540,7 +547,7 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                       value={relPatternTech}
                       onChange={(e) => setRelPatternTech(e.target.value)}
                       placeholder="ex: Williamn, Haja..."
-                      className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                      className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-xl bg-white text-slate-900 focus:outline-none focus:border-blue-600"
                     />
                   </div>
                   <div>
@@ -554,7 +561,7 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                       value={relGarmentTech}
                       onChange={(e) => setRelGarmentTech(e.target.value)}
                       placeholder="ex: Sandra R, Josoa..."
-                      className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                      className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-xl bg-white text-slate-900 focus:outline-none focus:border-blue-600"
                     />
                   </div>
                   <div>
@@ -567,7 +574,7 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                       value={relCustLadies}
                       onChange={(e) => setRelCustLadies(e.target.value)}
                       placeholder="ex: Cap union, Pringles..."
-                      className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                      className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-xl bg-white text-slate-900 focus:outline-none focus:border-blue-600"
                     />
                   </div>
                   <div>
@@ -580,13 +587,13 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                       value={relCustMens}
                       onChange={(e) => setRelCustMens(e.target.value)}
                       placeholder="ex: Kway, Spitz, Brooks..."
-                      className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                      className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-xl bg-white text-slate-900 focus:outline-none focus:border-blue-600"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={relBusy}
-                    className="inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-indigo-700 rounded-md hover:bg-indigo-800 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-xl btn-3d-electric disabled:opacity-50 cursor-pointer whitespace-nowrap"
                   >
                     {editingRelId ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
                     {relBusy ? 'Envoi...' : editingRelId ? 'Mettre à jour' : 'Ajouter'}
@@ -594,45 +601,45 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                 </div>
               </form>
 
-              <div className="border border-slate-300 rounded-xl overflow-hidden">
+              <div className="border border-slate-200/90 rounded-2xl overflow-hidden surface-3d-sm">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-[13px]">
                     <thead>
-                      <tr className="border-b-2 border-slate-300 bg-slate-100 text-slate-800 font-bold text-xs">
-                        <th className="py-1.5 px-2.5 border-r border-slate-200">Pattern tech</th>
-                        <th className="py-1.5 px-2.5 border-r border-slate-200">Garment tech</th>
-                        <th className="py-1.5 px-2.5 border-r border-slate-200">Customer ladies</th>
-                        <th className="py-1.5 px-2.5 border-r border-slate-200">Customer Mens</th>
-                        <th className="py-1.5 px-2.5 text-right">Actions</th>
+                      <tr className="table-head-3d border-b border-blue-900 font-bold text-xs">
+                        <th className="py-2 px-2.5 border-r border-blue-800/70">Pattern tech</th>
+                        <th className="py-2 px-2.5 border-r border-blue-800/70">Garment tech</th>
+                        <th className="py-2 px-2.5 border-r border-blue-800/70">Customer ladies</th>
+                        <th className="py-2 px-2.5 border-r border-blue-800/70">Customer Mens</th>
+                        <th className="py-2 px-2.5 text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
                       {techRelations.map((rel, idx) => (
                         <tr
                           key={rel.id}
-                          className={`border-b border-slate-300 leading-tight ${
-                            idx % 2 === 0 ? 'bg-white' : 'bg-sky-50/35'
+                          className={`border-b border-slate-200/90 hover:bg-blue-100/70 transition-colors leading-tight ${
+                            PASTEL_ROW_CLASSES[idx % PASTEL_ROW_CLASSES.length]
                           }`}
                         >
-                          <td className="py-1 px-2.5 font-semibold text-emerald-900 border-r border-slate-200 whitespace-nowrap">
+                          <td className="py-1.5 px-2.5 font-semibold text-emerald-900 border-r border-slate-200/75 whitespace-nowrap">
                             {rel.patternTech || '—'}
                           </td>
-                          <td className="py-1 px-2.5 font-semibold text-sky-900 border-r border-slate-200 whitespace-nowrap">
+                          <td className="py-1.5 px-2.5 font-semibold text-blue-900 border-r border-slate-200/75 whitespace-nowrap">
                             {rel.garmentTech || '—'}
                           </td>
-                          <td className="py-1 px-2.5 text-slate-900 border-r border-slate-200">
+                          <td className="py-1.5 px-2.5 text-slate-900 border-r border-slate-200/75">
                             {rel.customerLadies || <span className="text-slate-400">—</span>}
                           </td>
-                          <td className="py-1 px-2.5 text-slate-900 border-r border-slate-200">
+                          <td className="py-1.5 px-2.5 text-slate-900 border-r border-slate-200/75">
                             {rel.customerMens || <span className="text-slate-400">—</span>}
                           </td>
-                          <td className="py-1 px-2.5 text-right whitespace-nowrap">
+                          <td className="py-1.5 px-2.5 text-right whitespace-nowrap">
                             <div className="inline-flex items-center gap-1">
                               <button
                                 type="button"
                                 onClick={() => handleStartEditRelation(rel)}
                                 aria-label="Modifier cette relation"
-                                className="p-1 text-slate-600 hover:text-indigo-700 rounded cursor-pointer"
+                                className="p-1 text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg cursor-pointer"
                               >
                                 <Edit2 className="w-3.5 h-3.5" />
                               </button>
@@ -640,7 +647,7 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                                 type="button"
                                 onClick={() => onDeleteTechRelation(rel)}
                                 aria-label="Supprimer cette relation"
-                                className="p-1 text-slate-600 hover:text-rose-700 rounded cursor-pointer"
+                                className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -658,12 +665,12 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
           {activeTab === 'roster' && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {/* Pattern Tech Roster */}
-              <section className="border border-emerald-200 rounded-xl overflow-hidden bg-emerald-50/30">
-                <div className="px-4 py-3 bg-emerald-100/80 border-b border-emerald-200">
-                  <h3 className="text-sm font-semibold text-slate-900">
+              <section className="border border-emerald-200/90 rounded-2xl overflow-hidden bg-emerald-50/30 surface-3d-sm">
+                <div className="px-4 py-3 bg-gradient-to-r from-[#064e3b] to-[#047857] text-white border-b border-emerald-800">
+                  <h3 className="text-sm font-semibold text-white">
                     Liste des Pattern Tech ({allPatternTechNames.length})
                   </h3>
-                  <p className="text-[11px] text-slate-600">
+                  <p className="text-[11px] text-emerald-100">
                     Ajoutez ou supprimez des spécialistes Pattern Tech.
                   </p>
                 </div>
@@ -674,7 +681,7 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                     value={newPatternName}
                     onChange={(e) => setNewPatternName(e.target.value)}
                     placeholder="Nom du Pattern Tech..."
-                    className="flex-1 min-w-0 px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-emerald-700"
+                    className="flex-1 min-w-0 px-2.5 py-1.5 text-xs border border-slate-300 rounded-xl bg-white text-slate-900 focus:outline-none focus:border-emerald-700"
                   />
                   <input
                     type="text"
@@ -682,13 +689,13 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                     value={newPatternFactory}
                     onChange={(e) => setNewPatternFactory(e.target.value)}
                     placeholder="Factorie"
-                    className="w-20 px-2 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 font-mono-tabular focus:outline-none focus:border-emerald-700"
+                    className="w-20 px-2 py-1.5 text-xs border border-slate-300 rounded-xl bg-white text-slate-900 font-mono-tabular focus:outline-none focus:border-emerald-700"
                   />
                   <button
                     type="button"
                     disabled={rosterBusy}
                     onClick={() => handleAddRoster('patternTech')}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-700 rounded-md hover:bg-emerald-800 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-gradient-to-b from-emerald-500 to-emerald-700 rounded-xl shadow-[0_3px_0_0_#047857] hover:brightness-105 disabled:opacity-50 cursor-pointer whitespace-nowrap"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     Ajouter
@@ -700,12 +707,14 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                       Aucun Pattern Tech enregistré. Ajoutez-en un ci-dessus.
                     </div>
                   ) : (
-                    patternTechRoster.map((member) => {
+                    patternTechRoster.map((member, mIdx) => {
                       const isEditing = editingMemberId === member.id;
                       return (
                         <div
                           key={member.id}
-                          className="px-3.5 py-2 flex items-center justify-between gap-2 text-xs hover:bg-emerald-50/50"
+                          className={`px-3.5 py-2 flex items-center justify-between gap-2 text-xs hover:bg-emerald-50/70 ${
+                            PASTEL_ROW_CLASSES[mIdx % PASTEL_ROW_CLASSES.length]
+                          }`}
                         >
                           {isEditing ? (
                             <div className="flex-1 flex items-center gap-1.5">
@@ -714,7 +723,7 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                                 maxLength={FIELD_LIMITS.techName}
                                 value={editMemberName}
                                 onChange={(e) => setEditMemberName(e.target.value)}
-                                className="flex-1 min-w-0 px-2 py-1 text-xs border border-emerald-400 rounded bg-white text-slate-900 focus:outline-none"
+                                className="flex-1 min-w-0 px-2 py-1 text-xs border border-emerald-400 rounded-lg bg-white text-slate-900 focus:outline-none"
                               />
                               <input
                                 type="text"
@@ -722,14 +731,14 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                                 value={editMemberFactory}
                                 onChange={(e) => setEditMemberFactory(e.target.value)}
                                 placeholder="Fac."
-                                className="w-16 px-2 py-1 text-xs border border-emerald-400 rounded bg-white text-slate-900 font-mono-tabular focus:outline-none"
+                                className="w-16 px-2 py-1 text-xs border border-emerald-400 rounded-lg bg-white text-slate-900 font-mono-tabular focus:outline-none"
                               />
                               <button
                                 type="button"
                                 disabled={rosterBusy}
                                 onClick={() => handleSaveEditMember(member)}
                                 aria-label="Enregistrer"
-                                className="p-1 text-white bg-emerald-700 hover:bg-emerald-800 rounded cursor-pointer"
+                                className="p-1 text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg cursor-pointer"
                               >
                                 <Check className="w-3.5 h-3.5" />
                               </button>
@@ -737,7 +746,7 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                                 type="button"
                                 onClick={() => setEditingMemberId(null)}
                                 aria-label="Annuler"
-                                className="p-1 text-slate-600 hover:text-slate-900 rounded cursor-pointer"
+                                className="p-1 text-slate-600 hover:text-slate-900 rounded-lg cursor-pointer"
                               >
                                 <X className="w-3.5 h-3.5" />
                               </button>
@@ -759,7 +768,7 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                                   type="button"
                                   onClick={() => handleStartEditMember(member)}
                                   aria-label={`Modifier ${member.name}`}
-                                  className="p-1 text-slate-500 hover:text-amber-700 rounded cursor-pointer"
+                                  className="p-1 text-slate-500 hover:text-amber-700 hover:bg-amber-50 rounded-lg cursor-pointer"
                                 >
                                   <Edit2 className="w-3.5 h-3.5" />
                                 </button>
@@ -767,7 +776,7 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                                   type="button"
                                   onClick={() => onDeleteTechMember(member)}
                                   aria-label={`Supprimer ${member.name}`}
-                                  className="p-1 text-slate-500 hover:text-rose-700 rounded cursor-pointer"
+                                  className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -782,23 +791,23 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
               </section>
 
               {/* Garment Tech Roster */}
-              <section className="border border-sky-200 rounded-xl overflow-hidden bg-sky-50/30">
-                <div className="px-4 py-3 bg-sky-100/80 border-b border-sky-200">
-                  <h3 className="text-sm font-semibold text-slate-900">
+              <section className="border border-blue-200/90 rounded-2xl overflow-hidden bg-sky-50/30 surface-3d-sm">
+                <div className="px-4 py-3 table-head-3d border-b border-blue-900">
+                  <h3 className="text-sm font-semibold text-white">
                     Liste des Garment Tech ({allGarmentTechNames.length})
                   </h3>
-                  <p className="text-[11px] text-slate-600">
+                  <p className="text-[11px] text-blue-100">
                     Ajoutez, modifiez ou supprimez des spécialistes Garment Tech.
                   </p>
                 </div>
-                <div className="p-3 border-b border-sky-200 bg-white flex items-center gap-2">
+                <div className="p-3 border-b border-blue-200 bg-white flex items-center gap-2">
                   <input
                     type="text"
                     maxLength={FIELD_LIMITS.techName}
                     value={newGarmentName}
                     onChange={(e) => setNewGarmentName(e.target.value)}
                     placeholder="Nom du Garment Tech..."
-                    className="flex-1 min-w-0 px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                    className="flex-1 min-w-0 px-2.5 py-1.5 text-xs border border-slate-300 rounded-xl bg-white text-slate-900 focus:outline-none focus:border-blue-600"
                   />
                   <input
                     type="text"
@@ -806,13 +815,13 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                     value={newGarmentFactory}
                     onChange={(e) => setNewGarmentFactory(e.target.value)}
                     placeholder="Factorie"
-                    className="w-20 px-2 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-900 font-mono-tabular focus:outline-none focus:border-indigo-700"
+                    className="w-20 px-2 py-1.5 text-xs border border-slate-300 rounded-xl bg-white text-slate-900 font-mono-tabular focus:outline-none focus:border-blue-600"
                   />
                   <button
                     type="button"
                     disabled={rosterBusy}
                     onClick={() => handleAddRoster('garmentTech')}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-indigo-700 rounded-md hover:bg-indigo-800 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-xl btn-3d-electric disabled:opacity-50 cursor-pointer whitespace-nowrap"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     Ajouter
@@ -824,12 +833,14 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                       Aucun Garment Tech enregistré. Ajoutez-en un ci-dessus.
                     </div>
                   ) : (
-                    garmentTechRoster.map((member) => {
+                    garmentTechRoster.map((member, mIdx) => {
                       const isEditing = editingMemberId === member.id;
                       return (
                         <div
                           key={member.id}
-                          className="px-3.5 py-2 flex items-center justify-between gap-2 text-xs hover:bg-sky-50/50"
+                          className={`px-3.5 py-2 flex items-center justify-between gap-2 text-xs hover:bg-blue-50/70 ${
+                            PASTEL_ROW_CLASSES[mIdx % PASTEL_ROW_CLASSES.length]
+                          }`}
                         >
                           {isEditing ? (
                             <div className="flex-1 flex items-center gap-1.5">
@@ -838,7 +849,7 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                                 maxLength={FIELD_LIMITS.techName}
                                 value={editMemberName}
                                 onChange={(e) => setEditMemberName(e.target.value)}
-                                className="flex-1 min-w-0 px-2 py-1 text-xs border border-indigo-400 rounded bg-white text-slate-900 focus:outline-none"
+                                className="flex-1 min-w-0 px-2 py-1 text-xs border border-blue-400 rounded-lg bg-white text-slate-900 focus:outline-none"
                               />
                               <input
                                 type="text"
@@ -846,14 +857,14 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                                 value={editMemberFactory}
                                 onChange={(e) => setEditMemberFactory(e.target.value)}
                                 placeholder="Fac."
-                                className="w-16 px-2 py-1 text-xs border border-indigo-400 rounded bg-white text-slate-900 font-mono-tabular focus:outline-none"
+                                className="w-16 px-2 py-1 text-xs border border-blue-400 rounded-lg bg-white text-slate-900 font-mono-tabular focus:outline-none"
                               />
                               <button
                                 type="button"
                                 disabled={rosterBusy}
                                 onClick={() => handleSaveEditMember(member)}
                                 aria-label="Enregistrer"
-                                className="p-1 text-white bg-indigo-700 hover:bg-indigo-800 rounded cursor-pointer"
+                                className="p-1 text-white bg-blue-600 hover:bg-blue-700 rounded-lg cursor-pointer"
                               >
                                 <Check className="w-3.5 h-3.5" />
                               </button>
@@ -861,7 +872,7 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                                 type="button"
                                 onClick={() => setEditingMemberId(null)}
                                 aria-label="Annuler"
-                                className="p-1 text-slate-600 hover:text-slate-900 rounded cursor-pointer"
+                                className="p-1 text-slate-600 hover:text-slate-900 rounded-lg cursor-pointer"
                               >
                                 <X className="w-3.5 h-3.5" />
                               </button>
@@ -873,7 +884,7 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                                   {member.name}
                                 </span>
                                 {member.factory && (
-                                  <span className="text-[11px] font-mono-tabular text-sky-900">
+                                  <span className="text-[11px] font-mono-tabular text-blue-900">
                                     · {member.factory}
                                   </span>
                                 )}
@@ -883,7 +894,7 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                                   type="button"
                                   onClick={() => handleStartEditMember(member)}
                                   aria-label={`Modifier ${member.name}`}
-                                  className="p-1 text-slate-500 hover:text-amber-700 rounded cursor-pointer"
+                                  className="p-1 text-slate-500 hover:text-amber-700 hover:bg-amber-50 rounded-lg cursor-pointer"
                                 >
                                   <Edit2 className="w-3.5 h-3.5" />
                                 </button>
@@ -891,7 +902,7 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                                   type="button"
                                   onClick={() => onDeleteTechMember(member)}
                                   aria-label={`Supprimer ${member.name}`}
-                                  className="p-1 text-slate-500 hover:text-rose-700 rounded cursor-pointer"
+                                  className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -908,18 +919,18 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
           )}
 
           {activeTab === 'assign' && (
-            <div className="border border-slate-300 rounded-xl overflow-hidden">
+            <div className="border border-slate-200/90 rounded-2xl overflow-hidden surface-3d-sm">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-[13px]">
                   <thead>
-                    <tr className="border-b-2 border-slate-300 bg-slate-100 text-slate-700 font-bold text-xs">
-                      <th className="py-1.5 px-2 border-r border-slate-200">Customer</th>
-                      <th className="py-1.5 px-2 border-r border-slate-200">Fac.</th>
-                      <th className="py-1.5 px-2 border-r border-slate-200">Merchandiser</th>
-                      <th className="py-1.5 px-2 border-r border-slate-200">Customer Mens</th>
-                      <th className="py-1.5 px-2 border-r border-slate-200">Customer Ladies</th>
-                      <th className="py-1.5 px-2 border-r border-slate-200">Garment Tech</th>
-                      <th className="py-1.5 px-2">Pattern Tech</th>
+                    <tr className="table-head-3d border-b border-blue-900 font-bold text-xs">
+                      <th className="py-2 px-2 border-r border-blue-800/70">Customer</th>
+                      <th className="py-2 px-2 border-r border-blue-800/70">Fac.</th>
+                      <th className="py-2 px-2 border-r border-blue-800/70">Merchandiser</th>
+                      <th className="py-2 px-2 border-r border-blue-800/70">Customer Mens</th>
+                      <th className="py-2 px-2 border-r border-blue-800/70">Customer Ladies</th>
+                      <th className="py-2 px-2 border-r border-blue-800/70">Garment Tech</th>
+                      <th className="py-2 px-2">Pattern Tech</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -933,20 +944,20 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                       return (
                         <tr
                           key={node.id}
-                          className={`border-b border-slate-300 ${
-                            idx % 2 === 0 ? 'bg-white' : 'bg-sky-50/30'
+                          className={`border-b border-slate-200/90 hover:bg-blue-100/70 transition-colors ${
+                            PASTEL_ROW_CLASSES[idx % PASTEL_ROW_CLASSES.length]
                           }`}
                         >
-                          <td className="py-1 px-2 font-semibold text-slate-900 border-r border-slate-200 whitespace-nowrap">
+                          <td className="py-1.5 px-2 font-semibold text-slate-900 border-r border-slate-200/75 whitespace-nowrap">
                             {node.customer}
                           </td>
-                          <td className="py-1 px-2 font-mono-tabular text-sky-900 font-semibold border-r border-slate-200 whitespace-nowrap">
+                          <td className="py-1.5 px-2 font-mono-tabular text-blue-900 font-semibold border-r border-slate-200/75 whitespace-nowrap">
                             {node.factory}
                           </td>
-                          <td className="py-1 px-2 text-slate-800 border-r border-slate-200 whitespace-nowrap">
+                          <td className="py-1.5 px-2 text-slate-800 border-r border-slate-200/75 whitespace-nowrap">
                             {node.merchandiser}
                           </td>
-                          <td className="py-1 px-1.5 border-r border-slate-200">
+                          <td className="py-1.5 px-1.5 border-r border-slate-200/75">
                             <input
                               type="text"
                               maxLength={FIELD_LIMITS.customerMens}
@@ -955,10 +966,10 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                                 handleDraftChange(node.id, 'customerMens', e.target.value)
                               }
                               placeholder="Mens..."
-                              className="w-32 px-1.5 py-0.5 text-xs border border-slate-300 rounded bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                              className="w-32 px-2 py-1 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-blue-600"
                             />
                           </td>
-                          <td className="py-1 px-1.5 border-r border-slate-200">
+                          <td className="py-1.5 px-1.5 border-r border-slate-200/75">
                             <input
                               type="text"
                               maxLength={FIELD_LIMITS.customerLadies}
@@ -967,10 +978,10 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                                 handleDraftChange(node.id, 'customerLadies', e.target.value)
                               }
                               placeholder="Ladies..."
-                              className="w-32 px-1.5 py-0.5 text-xs border border-slate-300 rounded bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                              className="w-32 px-2 py-1 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-blue-600"
                             />
                           </td>
-                          <td className="py-1 px-1.5 border-r border-slate-200">
+                          <td className="py-1.5 px-1.5 border-r border-slate-200/75">
                             <input
                               type="text"
                               list="modal-gt-options"
@@ -980,10 +991,10 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                                 handleDraftChange(node.id, 'garmentTech', e.target.value)
                               }
                               placeholder="Garment Tech..."
-                              className="w-32 px-1.5 py-0.5 text-xs border border-slate-300 rounded bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                              className="w-32 px-2 py-1 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-blue-600"
                             />
                           </td>
-                          <td className="py-1 px-1.5">
+                          <td className="py-1.5 px-1.5">
                             <input
                               type="text"
                               list="modal-pt-options"
@@ -993,7 +1004,7 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                                 handleDraftChange(node.id, 'patternTech', e.target.value)
                               }
                               placeholder="Pattern Tech..."
-                              className="w-32 px-1.5 py-0.5 text-xs border border-slate-300 rounded bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                              className="w-32 px-2 py-1 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-blue-600"
                             />
                           </td>
                         </tr>
@@ -1006,7 +1017,7 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
           )}
         </div>
 
-        <div className="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3 shrink-0">
+        <div className="px-6 py-3.5 border-t border-slate-200 bg-slate-50/90 flex items-center justify-between gap-3 shrink-0">
           <span className="text-xs text-slate-600 tabular-nums">
             {activeTab === 'assign' && pendingChanges.length > 0
               ? `${pendingChanges.length} modification${pendingChanges.length > 1 ? 's' : ''} en attente`
@@ -1016,7 +1027,7 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 cursor-pointer"
+              className="px-4 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-100 btn-3d-light cursor-pointer"
             >
               Fermer
             </button>
@@ -1025,7 +1036,7 @@ export const TechListsModal: React.FC<TechListsModalProps> = ({
                 type="button"
                 disabled={savingBatch}
                 onClick={handleSaveBatch}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white bg-indigo-700 rounded-lg hover:bg-indigo-800 disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold rounded-xl btn-3d-electric disabled:opacity-50 cursor-pointer"
               >
                 <Check className="w-3.5 h-3.5" />
                 {savingBatch

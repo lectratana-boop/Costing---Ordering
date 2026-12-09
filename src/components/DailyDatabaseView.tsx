@@ -37,10 +37,17 @@ interface DailyDatabaseViewProps {
 }
 
 const GROUP_HEADER_GRADIENTS = [
-  'bg-gradient-to-r from-sky-100/90 via-blue-50/80 to-indigo-100/80',
-  'bg-gradient-to-r from-emerald-100/85 via-teal-50/80 to-cyan-100/80',
-  'bg-gradient-to-r from-violet-100/85 via-purple-50/80 to-fuchsia-100/75',
-  'bg-gradient-to-r from-amber-100/85 via-orange-50/80 to-rose-100/75',
+  'bg-gradient-to-r from-sky-50 via-blue-50/90 to-indigo-50/85',
+  'bg-gradient-to-r from-blue-50 via-indigo-50/85 to-violet-50/85',
+  'bg-gradient-to-r from-violet-50 via-pink-50/75 to-sky-50/85',
+  'bg-gradient-to-r from-emerald-50/85 via-sky-50/85 to-blue-50/85',
+];
+
+const PASTEL_ROW_CLASSES = [
+  'bg-white',
+  'bg-sky-50/85',
+  'bg-pink-50/80',
+  'bg-violet-50/85',
 ];
 
 export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
@@ -79,27 +86,21 @@ export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
       entry.merchandiser,
     ].filter(Boolean);
 
-    const rowBgOptions = [
-      'bg-white',
-      'bg-sky-50/45',
-      'bg-emerald-50/35',
-      'bg-violet-50/35',
-    ];
-    const rowTint = rowBgOptions[idx % rowBgOptions.length];
+    const rowTint = PASTEL_ROW_CLASSES[idx % PASTEL_ROW_CLASSES.length];
 
     const statusSelectStyle =
       entry.status === 'Validé'
-        ? 'bg-emerald-100/85 text-emerald-900 border-emerald-300'
+        ? 'bg-emerald-100 text-emerald-900 border-emerald-400 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_1px_0_0_#6ee7b7]'
         : entry.status === 'Terminé'
-        ? 'bg-sky-100/85 text-sky-900 border-sky-300'
-        : 'bg-amber-100/85 text-amber-900 border-amber-300';
+        ? 'bg-green-100 text-green-900 border-green-400 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_1px_0_0_#86efac]'
+        : 'bg-amber-100 text-amber-900 border-amber-400 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_1px_0_0_#fcd34d]';
 
     return (
       <tr
         key={entry.id}
-        className={`${rowTint} border-b border-slate-300 hover:bg-indigo-50/80 transition-colors leading-none`}
+        className={`${rowTint} border-b border-slate-200/90 hover:bg-blue-100/70 transition-colors leading-none`}
       >
-        <td className="py-0.5 px-1.5 font-mono-tabular text-[13px] font-medium text-slate-800 whitespace-nowrap border-r border-slate-200">
+        <td className="py-1 px-1.5 font-mono-tabular text-[13px] font-medium text-slate-800 whitespace-nowrap border-r border-slate-200/75">
           <span>{formatCompactDate(entry.date)}</span>
           {isArchived && (
             <span className="ml-1 text-[10px] font-sans font-semibold text-amber-800">
@@ -107,29 +108,29 @@ export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
             </span>
           )}
         </td>
-        <td className="py-0.5 px-1.5 text-[13px] font-semibold text-indigo-900 whitespace-nowrap border-r border-slate-200 bg-indigo-50/35">
+        <td className="py-1 px-1.5 text-[13px] font-semibold text-blue-950 whitespace-nowrap border-r border-slate-200/75">
           {entry.season}
         </td>
         <td
-          className="py-0.5 px-1.5 text-[13px] font-semibold text-slate-900 whitespace-nowrap max-w-[135px] truncate border-r border-slate-200"
+          className="py-1 px-1.5 text-[13px] font-semibold text-slate-900 whitespace-nowrap max-w-[135px] truncate border-r border-slate-200/75"
           title={entry.customer}
         >
           {entry.customer}
         </td>
         <td
-          className="py-0.5 px-1.5 text-[12px] text-slate-600 whitespace-nowrap max-w-[135px] truncate border-r border-slate-200"
+          className="py-1 px-1.5 text-[12px] text-slate-600 whitespace-nowrap max-w-[135px] truncate border-r border-slate-200/75"
           title={[entry.salesExecutive, entry.merchandisingManager, entry.factory, entry.merchandiser].filter(Boolean).join(' · ')}
         >
           {lineageParts.join(' · ') || '—'}
         </td>
         <td
-          className="py-0.5 px-1.5 text-[13px] font-semibold text-slate-900 whitespace-nowrap max-w-[125px] truncate border-r border-slate-200"
+          className="py-1 px-1.5 text-[13px] font-semibold text-slate-900 whitespace-nowrap max-w-[125px] truncate border-r border-slate-200/75"
           title={entry.style}
         >
           {entry.style}
         </td>
         <td
-          className={`py-0.5 px-1.5 text-[13px] whitespace-nowrap border-r border-slate-300 font-bold ${
+          className={`py-1 px-1.5 text-[13px] whitespace-nowrap border-r border-slate-200/90 font-bold ${
             entry.entryType === 'Costing'
               ? 'bg-yellow-200/90 text-yellow-950'
               : entry.entryType === 'Ordering'
@@ -141,13 +142,13 @@ export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
         >
           {entry.entryType}
         </td>
-        <td className="py-0.5 px-1 text-[12px] whitespace-nowrap border-r border-slate-200">
+        <td className="py-1 px-1 text-[12px] whitespace-nowrap border-r border-slate-200/75">
           <select
             aria-label={`Statut pour ${entry.style}`}
             disabled={isLocked}
             value={entry.status}
             onChange={(e) => onUpdateStatus(entry, e.target.value as EntryStatus)}
-            className={`text-[12px] font-medium border rounded px-1 py-0 leading-tight focus:outline-none focus:ring-1 focus:ring-slate-900/20 ${statusSelectStyle} ${
+            className={`text-[11px] font-semibold border rounded-lg px-1.5 py-0.5 leading-tight focus:outline-none focus:ring-2 focus:ring-blue-400/50 ${statusSelectStyle} ${
               isLocked ? 'opacity-80 cursor-not-allowed' : 'cursor-pointer'
             }`}
           >
@@ -156,23 +157,23 @@ export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
             <option value="Validé">Validé</option>
           </select>
         </td>
-        <td className="py-0.5 px-1.5 text-[13px] text-right font-mono-tabular font-semibold text-slate-900 whitespace-nowrap border-r border-slate-200 bg-amber-50/45">
+        <td className="py-1 px-1.5 text-[13px] text-right font-mono-tabular font-semibold text-slate-900 whitespace-nowrap border-r border-slate-200/75">
           {Number(entry.cu).toFixed(2)}
         </td>
         <td
-          className="py-0.5 px-1.5 text-[13px] text-slate-800 whitespace-nowrap max-w-[105px] truncate border-r border-slate-200"
+          className="py-1 px-1.5 text-[13px] text-slate-800 whitespace-nowrap max-w-[105px] truncate border-r border-slate-200/75"
           title={entry.fabricType}
         >
           {entry.fabricType || '—'}
         </td>
-        <td className="py-0.5 px-1.5 text-[13px] whitespace-nowrap border-r border-slate-200">
+        <td className="py-1 px-1.5 text-[13px] whitespace-nowrap border-r border-slate-200/75">
           {entry.url ? (
             <div className="inline-flex items-center gap-1">
               <a
                 href={entry.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-0.5 text-blue-700 hover:underline font-medium"
+                className="inline-flex items-center gap-0.5 text-blue-700 hover:text-blue-900 hover:underline font-semibold"
               >
                 <span>Lien</span>
                 <ExternalLink className="w-3 h-3" />
@@ -181,7 +182,7 @@ export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
                 type="button"
                 onClick={() => handleCopyUrl(entry.id, entry.url)}
                 aria-label="Copier le lien"
-                className="p-0.5 text-slate-500 hover:text-slate-900 rounded cursor-pointer"
+                className="p-0.5 text-slate-500 hover:text-violet-700 hover:bg-violet-50 rounded-md cursor-pointer transition-colors"
               >
                 {copiedId === entry.id ? (
                   <Check className="w-3 h-3 text-emerald-700" />
@@ -194,13 +195,13 @@ export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
             <span className="text-slate-400">—</span>
           )}
         </td>
-        <td className="py-0.5 px-1 text-right whitespace-nowrap">
+        <td className="py-1 px-1.5 text-right whitespace-nowrap">
           <div className="inline-flex items-center gap-0.5">
             <button
               type="button"
               onClick={() => onEditEntry(entry)}
               aria-label={`Modifier ${entry.style}`}
-              className="p-0.5 text-slate-600 hover:text-slate-900 hover:bg-white border border-transparent hover:border-slate-300 rounded transition-colors cursor-pointer"
+              className="p-1 text-blue-700 hover:text-white hover:bg-blue-600 rounded-lg transition-colors cursor-pointer"
             >
               <Edit2 className="w-3.5 h-3.5" />
             </button>
@@ -209,7 +210,7 @@ export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
               onClick={() => onDuplicateEntry(entry)}
               aria-label={`Dupliquer ${entry.style}`}
               title="Dupliquer cette ligne"
-              className="p-0.5 text-slate-600 hover:text-slate-900 hover:bg-white border border-transparent hover:border-slate-300 rounded transition-colors cursor-pointer"
+              className="p-1 text-violet-700 hover:text-white hover:bg-violet-600 rounded-lg transition-colors cursor-pointer"
             >
               <Copy className="w-3.5 h-3.5" />
             </button>
@@ -221,7 +222,7 @@ export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
                     onDeleteEntry(entry);
                     setConfirmDeleteId(null);
                   }}
-                  className="px-1 py-0 text-[11px] font-medium text-white bg-red-600 rounded hover:bg-red-700 cursor-pointer"
+                  className="px-1.5 py-0.5 text-[11px] font-semibold text-white bg-rose-600 rounded-lg hover:bg-rose-700 shadow-xs cursor-pointer"
                 >
                   OK
                 </button>
@@ -230,7 +231,7 @@ export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
                   type="button"
                   onClick={() => setConfirmDeleteId(entry.id)}
                   aria-label={`Supprimer ${entry.style}`}
-                  className="p-0.5 text-slate-600 hover:text-red-700 hover:bg-rose-50 border border-transparent hover:border-rose-200 rounded transition-colors cursor-pointer"
+                  className="p-1 text-rose-600 hover:text-white hover:bg-rose-600 rounded-lg transition-colors cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -242,29 +243,29 @@ export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
     );
   };
 
-  const renderTableHead = (bgClass = 'bg-slate-100/95') => (
+  const renderTableHead = () => (
     <thead>
-      <tr className={`border-b-2 border-slate-300 text-[11px] font-bold text-slate-700 ${bgClass}`}>
-        <th className="py-1 px-1.5 whitespace-nowrap border-r border-slate-200">Date</th>
-        <th className="py-1 px-1.5 whitespace-nowrap border-r border-slate-200">Saison</th>
-        <th className="py-1 px-1.5 whitespace-nowrap border-r border-slate-200">Customer</th>
-        <th className="py-1 px-1.5 whitespace-nowrap border-r border-slate-200">Lignée</th>
-        <th className="py-1 px-1.5 whitespace-nowrap border-r border-slate-200">Style</th>
-        <th className="py-1 px-1.5 whitespace-nowrap border-r border-slate-200">Type</th>
-        <th className="py-1 px-1.5 whitespace-nowrap border-r border-slate-200">Statut</th>
-        <th className="py-1 px-1.5 text-right whitespace-nowrap border-r border-slate-200">CU</th>
-        <th className="py-1 px-1.5 whitespace-nowrap border-r border-slate-200">Fabric</th>
-        <th className="py-1 px-1.5 whitespace-nowrap border-r border-slate-200">Lien</th>
-        <th className="py-1 px-1.5 text-right whitespace-nowrap">Act.</th>
+      <tr className="table-head-3d border-b border-blue-900 text-[11px] font-bold tracking-wide">
+        <th className="py-1.5 px-1.5 whitespace-nowrap border-r border-blue-800/70">Date</th>
+        <th className="py-1.5 px-1.5 whitespace-nowrap border-r border-blue-800/70">Saison</th>
+        <th className="py-1.5 px-1.5 whitespace-nowrap border-r border-blue-800/70">Customer</th>
+        <th className="py-1.5 px-1.5 whitespace-nowrap border-r border-blue-800/70">Lignée</th>
+        <th className="py-1.5 px-1.5 whitespace-nowrap border-r border-blue-800/70">Style</th>
+        <th className="py-1.5 px-1.5 whitespace-nowrap border-r border-blue-800/70">Type</th>
+        <th className="py-1.5 px-1.5 whitespace-nowrap border-r border-blue-800/70">Statut</th>
+        <th className="py-1.5 px-1.5 text-right whitespace-nowrap border-r border-blue-800/70">CU</th>
+        <th className="py-1.5 px-1.5 whitespace-nowrap border-r border-blue-800/70">Fabric</th>
+        <th className="py-1.5 px-1.5 whitespace-nowrap border-r border-blue-800/70">Lien</th>
+        <th className="py-1.5 px-1.5 text-right whitespace-nowrap">Act.</th>
       </tr>
     </thead>
   );
 
   if (filteredEntries.length === 0) {
     return (
-      <div className="bg-white border border-slate-300 rounded-xl p-8 text-center space-y-3 surface-3d">
-        <Calendar className="w-7 h-7 text-slate-400 mx-auto" />
-        <h3 className="text-sm font-semibold text-slate-900">
+      <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-3 surface-3d">
+        <Calendar className="w-8 h-8 text-blue-600 mx-auto" />
+        <h3 className="text-sm font-bold text-[#0d2149]">
           {periodScope === 'current_week' && !isSearchExpandingArchives
             ? 'Aucune fiche enregistrée pour cette semaine'
             : 'Aucune fiche Costing ou Ordering ne correspond à vos filtres'}
@@ -274,12 +275,12 @@ export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
             ? 'Les Orderings des semaines précédentes sont classés dans Archives. Tapez un mot-clé dans Rechercher ou cliquez sur Arch. à gauche pour les consulter.'
             : 'Ajoutez une nouvelle entrée ou réinitialisez les filtres depuis le panneau de gauche.'}
         </p>
-        <div className="flex items-center justify-center gap-2 pt-1">
+        <div className="flex items-center justify-center gap-2.5 pt-1">
           {hasFilters && (
             <button
               type="button"
               onClick={onResetFilters}
-              className="px-3.5 py-1.5 text-xs font-medium text-slate-800 bg-white border border-slate-300 rounded-lg btn-3d-light cursor-pointer"
+              className="px-4 py-1.5 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-xl btn-3d-light cursor-pointer"
             >
               Réinitialiser les filtres
             </button>
@@ -287,7 +288,7 @@ export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
           <button
             type="button"
             onClick={onAddNew}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-indigo-700 rounded-lg hover:bg-indigo-800 btn-3d cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold rounded-xl btn-3d-electric cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             Nouvelle entrée
@@ -299,7 +300,7 @@ export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
 
   if (groupMode === 'week') {
     return (
-      <div className="space-y-2.5">
+      <div className="space-y-3">
         {groupedByWeek.map(([weekStart, weekEntries], weekIdx) => {
           const isCurrentWeek = weekStart === currentWeekStartIso;
           const weekCostings = weekEntries.filter((e) => e.entryType === 'Costing').length;
@@ -314,18 +315,18 @@ export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
           return (
             <section
               key={weekStart}
-              className="bg-white border border-slate-300 rounded-xl overflow-hidden surface-3d-sm"
+              className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden surface-3d"
             >
               <div
-                className={`px-3 py-1 ${headerBg} border-b border-slate-300 flex flex-wrap items-center justify-between gap-2`}
+                className={`px-3.5 py-1.5 ${headerBg} border-b border-slate-200 flex flex-wrap items-center justify-between gap-2`}
               >
                 <div className="flex items-center gap-2">
                   {isCurrentWeek ? (
-                    <CalendarRange className="w-3.5 h-3.5 text-indigo-800" />
+                    <CalendarRange className="w-4 h-4 text-blue-700" />
                   ) : (
-                    <Archive className="w-3.5 h-3.5 text-amber-800" />
+                    <Archive className="w-4 h-4 text-amber-700" />
                   )}
-                  <span className="text-[13px] font-bold text-slate-900 font-mono-tabular">
+                  <span className="text-[13px] font-bold text-[#0d2149] font-mono-tabular">
                     {formatWeekRangeLabel(weekStart)}
                   </span>
                   <span className="text-xs font-medium text-slate-600">
@@ -335,24 +336,26 @@ export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
                 <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-800 tabular-nums font-medium">
                   <span>{weekEntries.length} fiche{weekEntries.length > 1 ? 's' : ''}</span>
                   <span aria-hidden="true">·</span>
-                  <span className="px-1.5 py-0.5 rounded bg-yellow-200/90 text-yellow-950 font-semibold">
+                  <span className="px-2 py-0.5 rounded-lg bg-yellow-200/90 text-yellow-950 font-semibold border border-yellow-300/80">
                     {weekCostings} Costing
                   </span>
-                  <span className="px-1.5 py-0.5 rounded bg-green-200/85 text-green-950 font-semibold">
+                  <span className="px-2 py-0.5 rounded-lg bg-green-200/85 text-green-950 font-semibold border border-green-300/80">
                     {weekOrderings} Ordering
                   </span>
                   {weekLinings > 0 && (
-                    <span className="px-1.5 py-0.5 rounded bg-cyan-300/85 text-cyan-950 font-semibold">
+                    <span className="px-2 py-0.5 rounded-lg bg-cyan-300/85 text-cyan-950 font-semibold border border-cyan-400/70">
                       {weekLinings} Lining
                     </span>
                   )}
                   {weekContrasts > 0 && (
-                    <span className="px-1.5 py-0.5 rounded bg-fuchsia-300/80 text-fuchsia-950 font-semibold">
+                    <span className="px-2 py-0.5 rounded-lg bg-fuchsia-300/80 text-fuchsia-950 font-semibold border border-fuchsia-400/70">
                       {weekContrasts} Contrast
                     </span>
                   )}
                   <span aria-hidden="true">·</span>
-                  <span className="text-indigo-900 font-semibold">{weekDone} fini(s)</span>
+                  <span className="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-900 font-semibold border border-emerald-300">
+                    {weekDone} fini(s)
+                  </span>
                 </div>
               </div>
 
@@ -371,7 +374,7 @@ export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
 
   if (groupMode === 'day') {
     return (
-      <div className="space-y-2.5">
+      <div className="space-y-3">
         {groupedByDate.map(([dateKey, dayEntries], dayIdx) => {
           const dayCostings = dayEntries.filter((e) => e.entryType === 'Costing').length;
           const dayOrderings = dayEntries.filter((e) => e.entryType === 'Ordering').length;
@@ -385,38 +388,40 @@ export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
           return (
             <section
               key={dateKey}
-              className="bg-white border border-slate-300 rounded-xl overflow-hidden surface-3d-sm"
+              className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden surface-3d"
             >
               <div
-                className={`px-3 py-1 ${headerBg} border-b border-slate-300 flex flex-wrap items-center justify-between gap-2`}
+                className={`px-3.5 py-1.5 ${headerBg} border-b border-slate-200 flex flex-wrap items-center justify-between gap-2`}
               >
                 <div className="flex items-center gap-2">
-                  <Calendar className="w-3.5 h-3.5 text-slate-800" />
-                  <span className="text-[13px] font-bold text-slate-900 font-mono-tabular">
+                  <Calendar className="w-4 h-4 text-blue-700" />
+                  <span className="text-[13px] font-bold text-[#0d2149] font-mono-tabular">
                     {formatShortDate(dateKey)}
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-800 tabular-nums font-medium">
                   <span>{dayEntries.length} fiche{dayEntries.length > 1 ? 's' : ''}</span>
                   <span aria-hidden="true">·</span>
-                  <span className="px-1.5 py-0.5 rounded bg-yellow-200/90 text-yellow-950 font-semibold">
+                  <span className="px-2 py-0.5 rounded-lg bg-yellow-200/90 text-yellow-950 font-semibold border border-yellow-300/80">
                     {dayCostings} Costing
                   </span>
-                  <span className="px-1.5 py-0.5 rounded bg-green-200/85 text-green-950 font-semibold">
+                  <span className="px-2 py-0.5 rounded-lg bg-green-200/85 text-green-950 font-semibold border border-green-300/80">
                     {dayOrderings} Ordering
                   </span>
                   {dayLinings > 0 && (
-                    <span className="px-1.5 py-0.5 rounded bg-cyan-300/85 text-cyan-950 font-semibold">
+                    <span className="px-2 py-0.5 rounded-lg bg-cyan-300/85 text-cyan-950 font-semibold border border-cyan-400/70">
                       {dayLinings} Lining
                     </span>
                   )}
                   {dayContrasts > 0 && (
-                    <span className="px-1.5 py-0.5 rounded bg-fuchsia-300/80 text-fuchsia-950 font-semibold">
+                    <span className="px-2 py-0.5 rounded-lg bg-fuchsia-300/80 text-fuchsia-950 font-semibold border border-fuchsia-400/70">
                       {dayContrasts} Contrast
                     </span>
                   )}
                   <span aria-hidden="true">·</span>
-                  <span className="text-indigo-900 font-semibold">{dayDone} fini(s)</span>
+                  <span className="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-900 font-semibold border border-emerald-300">
+                    {dayDone} fini(s)
+                  </span>
                 </div>
               </div>
 
@@ -434,10 +439,10 @@ export const DailyDatabaseView: React.FC<DailyDatabaseViewProps> = ({
   }
 
   return (
-    <section className="bg-white border border-slate-300 rounded-xl overflow-hidden surface-3d-sm">
+    <section className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden surface-3d">
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
-          {renderTableHead('bg-gradient-to-r from-sky-100/80 via-indigo-50/80 to-emerald-100/70')}
+          {renderTableHead()}
           <tbody>{filteredEntries.map((entry, idx) => renderRow(entry, idx))}</tbody>
         </table>
       </div>

@@ -189,19 +189,19 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-[2px] p-2 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[3px] p-2 overflow-y-auto">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="org-modal-title"
-        className="bg-white border border-slate-200 rounded-xl w-full max-w-xl overflow-hidden my-3 shadow-xl"
+        className="bg-white border border-slate-200/90 rounded-2xl w-full max-w-xl overflow-hidden my-3 surface-3d"
       >
-        <div className="flex items-center justify-between px-4 py-2 border-b border-slate-200 bg-slate-50/70">
+        <div className="flex items-center justify-between px-4 py-2.5 border-b border-blue-900/60 table-head-3d">
           <div className="min-w-0">
-            <h2 id="org-modal-title" className="text-sm font-semibold text-slate-900 leading-tight">
+            <h2 id="org-modal-title" className="text-sm font-semibold text-white leading-tight">
               {initialNode ? 'Modifier le rattachement' : 'Ajouter un rattachement généalogique'}
             </h2>
-            <p className="text-[10px] text-slate-500 truncate">
+            <p className="text-[10px] text-blue-100/85 truncate">
               Reliez un Customer (Mens / Ladies) à son Merchandiser, Garment Tech, Pattern Tech, Factorie et Sales Executive.
             </p>
           </div>
@@ -209,7 +209,7 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Fermer"
-            className="p-1 text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 rounded transition-colors cursor-pointer shrink-0"
+            className="p-1 text-blue-100 hover:text-white hover:bg-white/15 rounded-lg transition-colors cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -398,18 +398,18 @@ export const OrgNodeModal: React.FC<OrgNodeModalProps> = ({
             />
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
+          <div className="flex items-center justify-end gap-2 pt-2.5 border-t border-slate-200">
             <button
               type="button"
               onClick={onClose}
-              className="px-3 py-1 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded hover:bg-slate-50 transition-colors cursor-pointer"
+              className="px-3.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 btn-3d-light transition-colors cursor-pointer"
             >
               Annuler
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-3 py-1 text-xs font-medium text-white bg-slate-900 rounded hover:bg-slate-800 disabled:opacity-50 transition-colors cursor-pointer"
+              className="px-4 py-1.5 text-xs font-semibold rounded-xl btn-3d-electric disabled:opacity-50 cursor-pointer"
             >
               {submitting ? 'Enregistrement...' : initialNode ? 'Mettre à jour' : 'Ajouter à l’arbre'}
             </button>

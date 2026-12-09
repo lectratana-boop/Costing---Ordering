@@ -204,7 +204,7 @@ export const CrudComboField: React.FC<CrudComboFieldProps> = ({
             onChange(e.target.value);
             if (mode === 'delete') setMode('none');
           }}
-          className={`w-full min-w-0 border border-slate-300 rounded bg-white text-slate-900 focus:outline-none focus:border-indigo-700 ${inputHeight} ${inputClassName}`}
+          className={`w-full min-w-0 border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-blue-600 ${inputHeight} ${inputClassName}`}
         />
 
         <button
@@ -213,10 +213,10 @@ export const CrudComboField: React.FC<CrudComboFieldProps> = ({
           onClick={openAdd}
           title={`Ajouter (${label})`}
           aria-label={`Ajouter ${label}`}
-          className={`${btnSize} shrink-0 inline-flex items-center justify-center rounded border transition-colors cursor-pointer disabled:opacity-40 ${
+          className={`${btnSize} shrink-0 inline-flex items-center justify-center rounded-md border transition-colors cursor-pointer disabled:opacity-40 ${
             mode === 'add'
-              ? 'bg-indigo-700 text-white border-indigo-800'
-              : 'bg-indigo-50 text-indigo-700 border-indigo-300 hover:bg-indigo-100'
+              ? 'bg-blue-600 text-white border-blue-700 shadow-xs'
+              : 'bg-blue-50 text-blue-700 border-blue-300 hover:bg-blue-100'
           }`}
         >
           <Plus className={iconSize} />
@@ -228,9 +228,9 @@ export const CrudComboField: React.FC<CrudComboFieldProps> = ({
           onClick={openEdit}
           title={`Modifier un nom existant (${label})`}
           aria-label={`Modifier ${label}`}
-          className={`${btnSize} shrink-0 inline-flex items-center justify-center rounded border transition-colors cursor-pointer disabled:opacity-40 ${
+          className={`${btnSize} shrink-0 inline-flex items-center justify-center rounded-md border transition-colors cursor-pointer disabled:opacity-40 ${
             mode === 'edit'
-              ? 'bg-amber-600 text-white border-amber-700'
+              ? 'bg-amber-600 text-white border-amber-700 shadow-xs'
               : 'bg-amber-50 text-amber-700 border-amber-300 hover:bg-amber-100'
           }`}
         >
@@ -243,9 +243,9 @@ export const CrudComboField: React.FC<CrudComboFieldProps> = ({
           onClick={openDelete}
           title={`Supprimer (${label})`}
           aria-label={`Supprimer ${label}`}
-          className={`${btnSize} shrink-0 inline-flex items-center justify-center rounded border transition-colors cursor-pointer disabled:opacity-40 ${
+          className={`${btnSize} shrink-0 inline-flex items-center justify-center rounded-md border transition-colors cursor-pointer disabled:opacity-40 ${
             mode === 'delete'
-              ? 'bg-rose-600 text-white border-rose-700'
+              ? 'bg-rose-600 text-white border-rose-700 shadow-xs'
               : 'bg-rose-50 text-rose-700 border-rose-300 hover:bg-rose-100'
           }`}
         >

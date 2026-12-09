@@ -81,6 +81,28 @@ function createSafeId(prefix: string): string {
   return `${prefix}-${Date.now()}-${rand}`.replace(/[^a-zA-Z0-9_-]/g, '');
 }
 
+function getCreatedMillis(item: { id: string; createdAt?: unknown }): number {
+  const ca = item.createdAt as
+    | { toMillis?: () => number; seconds?: number; nanoseconds?: number }
+    | number
+    | string
+    | undefined;
+  if (typeof ca === 'number' && !Number.isNaN(ca)) return ca;
+  if (typeof ca === 'string') {
+    const parsed = Date.parse(ca);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  if (ca && typeof ca === 'object') {
+    if (typeof ca.toMillis === 'function') return ca.toMillis();
+    if (typeof ca.seconds === 'number') {
+      return ca.seconds * 1000 + Math.floor((ca.nanoseconds || 0) / 1e6);
+    }
+  }
+  const idMatch = item.id.match(/^(?:entry|task|org|tech|rel)-(\d{10,16})-/);
+  if (idMatch) return Number(idMatch[1]) || 0;
+  return 0;
+}
+
 function loadLocal<T>(key: string, fallback: () => T): T {
   try {
     const raw = localStorage.getItem(key);
@@ -231,11 +253,31 @@ export default function App() {
   );
   const canUseCloudDb = Boolean(user && user.emailVerified);
 
-  const entries = canUseCloudDb ? cloudEntries : localEntries;
-  const orgNodes = canUseCloudDb ? cloudOrgNodes : localOrgNodes;
+  const entries = useMemo(() => {
+    const raw = canUseCloudDb ? cloudEntries : localEntries;
+    return [...raw].sort((a, b) => {
+      const d = b.date.localeCompare(a.date);
+      if (d !== 0) return d;
+      return getCreatedMillis(b) - getCreatedMillis(a);
+    });
+  }, [canUseCloudDb, cloudEntries, localEntries]);
+
+  const orgNodes = useMemo(() => {
+    const raw = canUseCloudDb ? cloudOrgNodes : localOrgNodes;
+    return [...raw].sort((a, b) => getCreatedMillis(b) - getCreatedMillis(a));
+  }, [canUseCloudDb, cloudOrgNodes, localOrgNodes]);
+
   const techMembers = canUseCloudDb ? cloudTechMembers : localTechMembers;
-  const techRelations = canUseCloudDb ? cloudTechRelations : localTechRelations;
-  const pendingTasks = canUseCloudDb ? cloudPendingTasks : localPendingTasks;
+
+  const techRelations = useMemo(() => {
+    const raw = canUseCloudDb ? cloudTechRelations : localTechRelations;
+    return [...raw].sort((a, b) => getCreatedMillis(b) - getCreatedMillis(a));
+  }, [canUseCloudDb, cloudTechRelations, localTechRelations]);
+
+  const pendingTasks = useMemo(() => {
+    const raw = canUseCloudDb ? cloudPendingTasks : localPendingTasks;
+    return [...raw].sort((a, b) => getCreatedMillis(b) - getCreatedMillis(a));
+  }, [canUseCloudDb, cloudPendingTasks, localPendingTasks]);
 
   const currentWeekStartIso = getCurrentWeekStartIso();
 
@@ -322,7 +364,9 @@ export default function App() {
       .sort((a, b) => {
         const d = b.date.localeCompare(a.date);
         if (d !== 0) return d;
-        return a.customer.localeCompare(b.customer, 'fr');
+        const tDiff = getCreatedMillis(b) - getCreatedMillis(a);
+        if (tDiff !== 0) return tDiff;
+        return 0;
       });
   }, [entries, dbFilters, isSearchActive, currentWeekStartIso]);
 
@@ -878,13 +922,18 @@ export default function App() {
     if (!canUseCloudDb || !user) {
       if (editingEntry) {
         setLocalEntries((prev) =>
-          prev.map((e) => (e.id === editingEntry.id ? { ...e, ...payload } : e))
+          prev.map((e) =>
+            e.id === editingEntry.id ? { ...e, ...payload, updatedAt: Date.now() } : e
+          )
         );
         showToast('Fiche mise à jour (aperçu local).');
       } else {
+        const now = Date.now();
         const newEntry: CostOrdEntry = {
           id: createSafeId('entry'),
           ownerId: 'local-preview',
+          createdAt: now,
+          updatedAt: now,
           ...payload,
         };
         setLocalEntries((prev) => [newEntry, ...prev]);
@@ -952,8 +1001,15 @@ export default function App() {
     };
 
     if (!canUseCloudDb || !user) {
+      const now = Date.now();
       setLocalEntries((prev) => [
-        { id: createSafeId('entry'), ownerId: 'local-preview', ...dupPayload },
+        {
+          id: createSafeId('entry'),
+          ownerId: 'local-preview',
+          createdAt: now,
+          updatedAt: now,
+          ...dupPayload,
+        },
         ...prev,
       ]);
       showToast('Ligne dupliquée.');
@@ -1008,8 +1064,15 @@ export default function App() {
         );
         showToast('Rattachement mis à jour (aperçu local).');
       } else {
+        const now = Date.now();
         setLocalOrgNodes((prev) => [
-          { id: createSafeId('org'), ownerId: 'local-preview', ...normalizedPayload },
+          {
+            id: createSafeId('org'),
+            ownerId: 'local-preview',
+            createdAt: now,
+            updatedAt: now,
+            ...normalizedPayload,
+          },
           ...prev,
         ]);
         showToast('Rattachement ajouté (aperçu local).');
@@ -1493,9 +1556,12 @@ export default function App() {
     status: PendingTaskStatus;
   }) => {
     if (!canUseCloudDb || !user) {
+      const now = Date.now();
       const newTask: PendingTask = {
         id: createSafeId('task'),
         ownerId: 'local-preview',
+        createdAt: now,
+        updatedAt: now,
         ...payload,
       };
       setLocalPendingTasks((prev) => [newTask, ...prev]);
@@ -1625,8 +1691,15 @@ export default function App() {
         );
         showToast('Relation Tech ↔ Customer mise à jour.');
       } else {
+        const now = Date.now();
         setLocalTechRelations((prev) => [
-          { id: createSafeId('rel'), ownerId: 'local-preview', ...payload },
+          {
+            id: createSafeId('rel'),
+            ownerId: 'local-preview',
+            createdAt: now,
+            updatedAt: now,
+            ...payload,
+          },
           ...prev,
         ]);
         showToast('Relation Tech ↔ Customer ajoutée.');
@@ -1765,19 +1838,22 @@ export default function App() {
       id: 'database',
       label: 'Suivi Quotidien',
       icon: <Table2 className="w-4 h-4 shrink-0" />,
-      activeClass: 'bg-indigo-700 text-white border border-indigo-800 btn-3d',
+      activeClass:
+        'bg-gradient-to-b from-blue-500 to-blue-600 text-white border border-blue-400/70 btn-3d',
     },
     {
       id: 'genealogy',
       label: 'Arbre Généalogique',
       icon: <GitBranch className="w-4 h-4 shrink-0" />,
-      activeClass: 'bg-emerald-700 text-white border border-emerald-800 btn-3d',
+      activeClass:
+        'bg-gradient-to-b from-violet-500 to-purple-600 text-white border border-violet-400/70 btn-3d',
     },
     {
       id: 'summary',
       label: 'Synthèse Équipes',
       icon: <BarChart3 className="w-4 h-4 shrink-0" />,
-      activeClass: 'bg-violet-700 text-white border border-violet-800 btn-3d',
+      activeClass:
+        'bg-gradient-to-b from-emerald-500 to-teal-600 text-white border border-emerald-400/70 btn-3d',
     },
   ];
 
@@ -1836,26 +1912,26 @@ export default function App() {
       {/* Left Sidebar Navigation + Embedded Controls (Hidden by default; shown on click) */}
       <aside
         aria-hidden={!sidebarOpen}
-        className={`fixed inset-y-0 left-0 z-50 w-[272px] shrink-0 sidebar-3d-bg border-r border-slate-300 shadow-[6px_0_24px_-8px_rgba(15,23,42,0.22)] flex flex-col transition-transform duration-200 ${
+        className={`fixed inset-y-0 left-0 z-50 w-[280px] shrink-0 sidebar-3d-bg border-r border-blue-900/80 flex flex-col transition-transform duration-200 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full pointer-events-none'
         }`}
       >
-        <div className="h-12 px-3.5 border-b border-slate-300/80 bg-white/75 backdrop-blur-xs flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="h-14 px-4 border-b border-blue-800/70 bg-blue-950/60 backdrop-blur-xs flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             {!logoImgError ? (
               <img
                 src="/src/assets/images/cost_ord_logo_1796287757286.jpg"
                 alt="Logo 3D Cost - Ord"
                 referrerPolicy="no-referrer"
                 onError={() => setLogoImgError(true)}
-                className="w-7 h-7 rounded-md object-cover border border-slate-300 shrink-0 bg-white"
+                className="w-8 h-8 rounded-xl object-cover border border-blue-400/40 shadow-md shrink-0 bg-white"
               />
             ) : (
-              <div className="w-7 h-7 rounded-md bg-indigo-700 text-white text-[10px] font-bold flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-b from-blue-500 to-blue-700 text-white text-[11px] font-bold flex items-center justify-center shrink-0 shadow-md">
                 C-O
               </div>
             )}
-            <span className="font-display text-base font-bold tracking-tight text-slate-900 whitespace-nowrap">
+            <span className="font-display text-base font-bold tracking-tight text-white whitespace-nowrap">
               Cost - Ord
             </span>
           </div>
@@ -1863,13 +1939,13 @@ export default function App() {
             type="button"
             onClick={() => setSidebarOpen(false)}
             aria-label="Masquer le panneau"
-            className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md cursor-pointer"
+            className="p-1.5 text-blue-200 hover:text-white hover:bg-blue-800/60 rounded-xl transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-3 space-y-3">
+        <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
           {/* Navigation */}
           <nav className="space-y-1.5">
             {navItems.map((item) => {
@@ -1882,10 +1958,10 @@ export default function App() {
                     setActiveTab(item.id);
                     setSidebarOpen(false);
                   }}
-                  className={`w-full flex items-center gap-2.5 px-3 py-1.5 text-xs font-medium rounded-lg cursor-pointer whitespace-nowrap ${
+                  className={`w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold rounded-xl cursor-pointer whitespace-nowrap transition-all ${
                     active
                       ? item.activeClass
-                      : 'bg-white/85 text-slate-700 border border-slate-300 hover:text-slate-900 hover:bg-white btn-3d-light'
+                      : 'bg-blue-950/55 text-blue-100 border border-blue-700/60 hover:text-white hover:bg-blue-800/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                   }`}
                 >
                   {item.icon}
@@ -1916,10 +1992,10 @@ export default function App() {
         </div>
 
         {/* Light 3D Palette Switcher + Auth Compact Footer */}
-        <div className="p-3 border-t border-slate-300/80 bg-white/55 space-y-2 shrink-0">
-          <div className="bg-white/90 border border-slate-300 rounded-lg p-2 space-y-1.5 surface-3d-sm">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-800">
-              <Palette className="w-3 h-3 text-indigo-700" />
+        <div className="p-3.5 border-t border-blue-800/70 bg-blue-950/65 space-y-2.5 shrink-0">
+          <div className="bg-blue-900/55 border border-blue-700/60 rounded-xl p-2.5 space-y-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-blue-100">
+              <Palette className="w-3.5 h-3.5 text-sky-300" />
               <span>Couleur 3D claire</span>
             </div>
             <div className="grid grid-cols-3 gap-1">
@@ -1936,13 +2012,13 @@ export default function App() {
                     key={themeOpt.id}
                     type="button"
                     onClick={() => setDesignTheme(themeOpt.id)}
-                    className={`flex items-center justify-center gap-1 py-1 px-1 rounded text-[10px] font-medium border transition-all cursor-pointer ${
+                    className={`flex items-center justify-center gap-1 py-1 px-1.5 rounded-lg text-[10px] font-semibold border transition-all cursor-pointer ${
                       selected
-                        ? 'bg-slate-900 text-white border-slate-900'
-                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-white'
+                        ? 'bg-white text-slate-900 border-white shadow-sm'
+                        : 'bg-blue-950/70 text-blue-100 border-blue-700/70 hover:bg-blue-800/70 hover:text-white'
                     }`}
                   >
-                    <span className={`w-2.5 h-2.5 rounded-xs border border-black/10 ${themeOpt.swatch}`} />
+                    <span className={`w-2.5 h-2.5 rounded-xs border border-black/15 ${themeOpt.swatch}`} />
                     <span>{themeOpt.label}</span>
                   </button>
                 );
@@ -1950,15 +2026,15 @@ export default function App() {
             </div>
           </div>
 
-          <div className="bg-white border border-slate-300 rounded-lg p-2 space-y-2 surface-3d-sm">
+          <div className="bg-blue-900/55 border border-blue-700/60 rounded-xl p-2.5 space-y-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 min-w-0">
                 {canUseCloudDb ? (
-                  <Cloud className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <Cloud className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 ) : (
-                  <ShieldCheck className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                  <ShieldCheck className="w-3.5 h-3.5 text-sky-300 shrink-0" />
                 )}
-                <span className="text-[11px] font-medium text-slate-900 truncate">
+                <span className="text-[11px] font-medium text-white truncate">
                   {user?.displayName || user?.email || appAuthEmail}
                 </span>
               </div>
@@ -1967,7 +2043,7 @@ export default function App() {
                 onClick={handleSignOut}
                 title="Déconnexion"
                 aria-label="Déconnexion"
-                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded hover:bg-rose-100 cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-lg btn-3d-danger cursor-pointer shrink-0"
               >
                 <LogOut className="w-3 h-3" />
                 <span>Quitter</span>
@@ -1977,7 +2053,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleSignIn}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium text-white bg-blue-700 rounded-md hover:bg-blue-800 btn-3d cursor-pointer whitespace-nowrap"
+                className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold rounded-xl btn-3d-electric cursor-pointer whitespace-nowrap"
               >
                 <LogIn className="w-3 h-3" />
                 Synchroniser Google
@@ -1989,15 +2065,15 @@ export default function App() {
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Compact Top Header Bar */}
-        <header className="h-12 bg-white/90 backdrop-blur-xs border-b border-slate-300 px-3 lg:px-5 flex items-center justify-between gap-3 sticky top-0 z-30 shadow-[0_3px_10px_-6px_rgba(15,23,42,0.1)]">
+        {/* Clear Light Rounded 3D Top Header Bar */}
+        <header className="h-13 mx-2.5 lg:mx-3.5 mt-2.5 rounded-2xl topbar-3d border border-slate-200/90 px-3.5 lg:px-5 flex items-center justify-between gap-3 sticky top-2.5 z-30">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setSidebarOpen((prev) => !prev)}
               aria-label={sidebarOpen ? 'Masquer le panneau latéral' : 'Afficher le panneau latéral'}
               aria-expanded={sidebarOpen}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-300 rounded-lg hover:bg-white hover:text-slate-900 btn-3d-light cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-gradient-to-b from-[#163675] to-[#0f244d] border border-blue-900 rounded-xl btn-3d cursor-pointer whitespace-nowrap shrink-0"
             >
               <Menu className="w-4 h-4" />
               <span className="hidden sm:inline">Menu</span>
@@ -2010,18 +2086,18 @@ export default function App() {
                   alt="Logo 3D Cost - Ord"
                   referrerPolicy="no-referrer"
                   onError={() => setLogoImgError(true)}
-                  className="w-7 h-7 rounded-md object-cover border border-slate-300 shrink-0 bg-white"
+                  className="w-7 h-7 rounded-xl object-cover border border-slate-300 shadow-xs shrink-0 bg-white"
                 />
               ) : (
-                <div className="w-7 h-7 rounded-md bg-indigo-700 text-white text-[10px] font-bold flex items-center justify-center shrink-0">
+                <div className="w-7 h-7 rounded-xl bg-blue-600 text-white text-[10px] font-bold flex items-center justify-center shrink-0">
                   C-O
                 </div>
               )}
-              <span className="font-display font-bold text-slate-900 hidden sm:inline whitespace-nowrap">
+              <span className="font-display font-bold text-[#0f244d] hidden sm:inline whitespace-nowrap">
                 Cost - Ord
               </span>
               <span className="text-slate-300 hidden sm:inline">/</span>
-              <h1 className="font-semibold text-slate-900 truncate text-sm">
+              <h1 className="font-semibold text-slate-800 truncate text-sm">
                 {activeBreadcrumb}
               </h1>
             </div>
@@ -2031,7 +2107,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => openNewEntryModal()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-indigo-700 rounded-lg hover:bg-indigo-800 btn-3d cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-xl btn-3d-electric cursor-pointer whitespace-nowrap shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Nouvelle entrée</span>
@@ -2041,7 +2117,7 @@ export default function App() {
               onClick={handleSignOut}
               title="Déconnexion"
               aria-label="Déconnexion"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl btn-3d-danger cursor-pointer whitespace-nowrap shrink-0"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span className="hidden md:inline">Déconnexion</span>
@@ -2051,12 +2127,12 @@ export default function App() {
 
         {/* Auth Error Notice (if any) */}
         {authError && (
-          <div className="mx-3 lg:mx-5 mt-3 p-2.5 bg-red-50 border border-red-300 rounded-lg text-xs text-red-700 flex items-center justify-between surface-3d-sm">
+          <div className="mx-3 lg:mx-5 mt-3 p-3 bg-rose-50 border border-rose-300 rounded-2xl text-xs text-rose-800 flex items-center justify-between surface-3d-sm">
             <span>{authError}</span>
             <button
               type="button"
               onClick={() => setAuthError('')}
-              className="text-red-700 hover:underline font-medium cursor-pointer"
+              className="text-rose-800 hover:underline font-semibold cursor-pointer"
             >
               Fermer
             </button>
@@ -2194,7 +2270,7 @@ export default function App() {
       {toastMsg && (
         <div
           role="status"
-          className="fixed bottom-5 right-5 z-50 px-4 py-2.5 bg-slate-900 text-white text-xs font-medium rounded-lg shadow-lg"
+          className="fixed bottom-5 right-5 z-50 px-4 py-2.5 bg-gradient-to-r from-[#0d2149] to-[#1a3e84] text-white text-xs font-semibold rounded-xl border border-blue-400/30 shadow-xl"
         >
           {toastMsg}
         </div>

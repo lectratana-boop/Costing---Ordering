@@ -55,37 +55,66 @@ const CATEGORY_OPTIONS: { id: SearchCategory; label: string }[] = [
 
 const EXEC_CARD_PALETTES = [
   {
-    header: 'bg-gradient-to-r from-sky-100 via-blue-50 to-indigo-100 border-b border-sky-200 text-slate-900',
-    bevel: 'shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_0_0_#bae6fd,0_10px_20px_-8px_rgba(14,116,144,0.14)] border-sky-300',
+    header: 'bg-gradient-to-r from-[#0e2654] via-[#173a7a] to-[#1e40af] border-b border-blue-900/60 text-white',
+    bevel: 'shadow-[0_14px_28px_-14px_rgba(13,33,73,0.28),0_4px_10px_-3px_rgba(37,99,235,0.14)] border-blue-200/80',
   },
   {
-    header: 'bg-gradient-to-r from-emerald-100 via-teal-50 to-cyan-100 border-b border-emerald-200 text-slate-900',
-    bevel: 'shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_0_0_#a7f3d0,0_10px_20px_-8px_rgba(4,120,87,0.14)] border-emerald-300',
+    header: 'bg-gradient-to-r from-[#1e1b4b] via-[#312e81] to-[#4c1d95] border-b border-indigo-900/60 text-white',
+    bevel: 'shadow-[0_14px_28px_-14px_rgba(49,46,129,0.28),0_4px_10px_-3px_rgba(124,58,237,0.14)] border-violet-200/80',
   },
   {
-    header: 'bg-gradient-to-r from-violet-100 via-purple-50 to-fuchsia-100 border-b border-violet-200 text-slate-900',
-    bevel: 'shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_0_0_#ddd6fe,0_10px_20px_-8px_rgba(109,40,217,0.14)] border-violet-300',
+    header: 'bg-gradient-to-r from-[#064e3b] via-[#047857] to-[#0f766e] border-b border-emerald-900/60 text-white',
+    bevel: 'shadow-[0_14px_28px_-14px_rgba(6,78,59,0.26),0_4px_10px_-3px_rgba(16,185,129,0.14)] border-emerald-200/80',
   },
   {
-    header: 'bg-gradient-to-r from-amber-100 via-orange-50 to-yellow-100 border-b border-amber-200 text-slate-900',
-    bevel: 'shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_0_0_#fde68a,0_10px_20px_-8px_rgba(180,83,9,0.14)] border-amber-300',
+    header: 'bg-gradient-to-r from-[#0c4a6e] via-[#0369a1] to-[#1d4ed8] border-b border-sky-900/60 text-white',
+    bevel: 'shadow-[0_14px_28px_-14px_rgba(12,74,110,0.26),0_4px_10px_-3px_rgba(2,132,199,0.14)] border-sky-200/80',
   },
   {
-    header: 'bg-gradient-to-r from-rose-100 via-pink-50 to-orange-100 border-b border-rose-200 text-slate-900',
-    bevel: 'shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_0_0_#fecdd3,0_10px_20px_-8px_rgba(190,18,60,0.12)] border-rose-300',
+    header: 'bg-gradient-to-r from-[#581c87] via-[#7e22ce] to-[#4338ca] border-b border-purple-900/60 text-white',
+    bevel: 'shadow-[0_14px_28px_-14px_rgba(88,28,135,0.26),0_4px_10px_-3px_rgba(147,51,234,0.14)] border-purple-200/80',
   },
 ];
 
 function getFactorySurfaceClass(factory: string): string {
   const f = factory.toUpperCase();
-  if (f.includes('TANA')) return 'bg-sky-50/70 border-sky-200';
-  if (f.includes('ABE')) return 'bg-emerald-50/70 border-emerald-200';
-  if (f.includes('MRU')) return 'bg-amber-50/70 border-amber-200';
-  return 'bg-violet-50/70 border-violet-200';
+  if (f.includes('TANA')) return 'bg-sky-50/75 border-sky-200';
+  if (f.includes('ABE')) return 'bg-emerald-50/75 border-emerald-200';
+  if (f.includes('MRU')) return 'bg-amber-50/75 border-amber-200';
+  return 'bg-violet-50/75 border-violet-200';
 }
+
+const PASTEL_ROW_CLASSES = [
+  'bg-white',
+  'bg-sky-50/85',
+  'bg-pink-50/80',
+  'bg-violet-50/85',
+];
 
 function getNodeFieldValue(node: OrgNode, cat: Exclude<SearchCategory, 'all'>): string {
   return (node[cat] || '').trim();
+}
+
+function getCreatedMillis(item: { id: string; createdAt?: unknown }): number {
+  const ca = item.createdAt as
+    | { toMillis?: () => number; seconds?: number; nanoseconds?: number }
+    | number
+    | string
+    | undefined;
+  if (typeof ca === 'number' && !Number.isNaN(ca)) return ca;
+  if (typeof ca === 'string') {
+    const parsed = Date.parse(ca);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  if (ca && typeof ca === 'object') {
+    if (typeof ca.toMillis === 'function') return ca.toMillis();
+    if (typeof ca.seconds === 'number') {
+      return ca.seconds * 1000 + Math.floor((ca.nanoseconds || 0) / 1e6);
+    }
+  }
+  const idMatch = item.id.match(/^(?:entry|task|org|tech|rel)-(\d{10,16})-/);
+  if (idMatch) return Number(idMatch[1]) || 0;
+  return 0;
 }
 
 interface ExecGroup {
@@ -420,15 +449,20 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
   }, [filteredNodes]);
 
   const relatedEntries = useMemo(() => {
+    const sorted = [...entries].sort((a, b) => {
+      const d = b.date.localeCompare(a.date);
+      if (d !== 0) return d;
+      return getCreatedMillis(b) - getCreatedMillis(a);
+    });
     const q = normalizeText(searchQuery);
     const sel = normalizeText(selectedValue);
     if (!q && !sel) {
-      return entries.slice(0, 8);
+      return sorted.slice(0, 8);
     }
 
     const matchingCustomers = new Set(filteredNodes.map((n) => normalizeText(n.customer)));
 
-    return entries.filter((e) => {
+    return sorted.filter((e) => {
       if (category !== 'all' && sel) {
         if (category === 'customer') return normalizeText(e.customer) === sel;
         if (category === 'merchandiser') return normalizeText(e.merchandiser) === sel;
@@ -480,10 +514,10 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
   return (
     <div className="space-y-5">
       {/* Unified Search & Category 3D Panel */}
-      <section className="bg-white/95 border border-slate-300 rounded-xl p-4 space-y-3.5 surface-3d">
+      <section className="bg-white/95 border border-slate-200/90 rounded-2xl p-4 space-y-3.5 surface-3d">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">
+            <h2 className="text-base font-bold text-[#0d2149]">
               Recherche Généalogique Unifiée
             </h2>
             <p className="text-xs text-slate-600 mt-0.5">
@@ -495,7 +529,7 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
               <button
                 type="button"
                 onClick={handleReset}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-800 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 btn-3d-light cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl btn-3d-danger cursor-pointer whitespace-nowrap"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Réinitialiser
@@ -504,15 +538,15 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
             <button
               type="button"
               onClick={onOpenTechListsModal}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-900 bg-emerald-50 border border-emerald-300 rounded-lg hover:bg-emerald-100 btn-3d-light cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-xl btn-3d-violet cursor-pointer whitespace-nowrap"
             >
-              <Scissors className="w-3.5 h-3.5 text-emerald-700" />
+              <Scissors className="w-3.5 h-3.5" />
               Mettre à jour Garment & Pattern Tech
             </button>
             <button
               type="button"
               onClick={onAddOrgNode}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-indigo-700 rounded-lg hover:bg-indigo-800 btn-3d cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-xl btn-3d-electric cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
               Ajouter un rattachement
@@ -521,16 +555,16 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
         </div>
 
         {/* Category Segmented Tabs */}
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-sky-100/70 border border-sky-200 rounded-lg w-full">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-blue-50/85 border border-blue-200/80 rounded-xl w-full">
           {CATEGORY_OPTIONS.map((opt) => (
             <button
               key={opt.id}
               type="button"
               onClick={() => handleCategoryChange(opt.id)}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                 category === opt.id
-                  ? 'bg-white text-slate-900 shadow-[0_2px_0_0_#cbd5e1]'
-                  : 'text-slate-700 hover:text-slate-900'
+                  ? 'bg-[#0d2149] text-white shadow-xs'
+                  : 'text-slate-700 hover:text-[#0d2149] hover:bg-white/70'
               }`}
             >
               {opt.label}
@@ -607,10 +641,10 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
 
       {/* Customer Relationship Summary Card (Merch, Garment Tech, Pattern Tech, Mens/Ladies) */}
       {showRelationCard && (
-        <section className="bg-gradient-to-r from-indigo-50/90 via-sky-50/85 to-emerald-50/85 border border-indigo-200 rounded-xl p-4 space-y-3 surface-3d-sm">
+        <section className="bg-gradient-to-r from-sky-50/95 via-blue-50/90 to-violet-50/90 border border-blue-200/80 rounded-2xl p-4 space-y-3 surface-3d-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">
+              <h3 className="text-sm font-bold text-[#0d2149]">
                 Relations directes : {customerRelationSummary.customers.slice(0, 6).join(', ')}
                 {customerRelationSummary.customers.length > 6 ? '…' : ''}
               </h3>
@@ -621,14 +655,14 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
             <button
               type="button"
               onClick={onOpenTechListsModal}
-              className="px-2.5 py-1 text-xs font-semibold text-indigo-800 bg-white border border-indigo-200 rounded-md hover:bg-indigo-50 cursor-pointer whitespace-nowrap"
+              className="px-3 py-1.5 text-xs font-semibold rounded-xl btn-3d-violet cursor-pointer whitespace-nowrap"
             >
               Modifier Techs / Mens & Ladies
             </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-            <div className="bg-white/95 border border-slate-300 rounded-lg p-2.5">
+            <div className="bg-white/95 border border-slate-200/90 rounded-xl p-2.5 shadow-[0_4px_12px_-6px_rgba(15,23,42,0.12)]">
               <div className="text-[11px] font-semibold text-slate-500">Customer Ladies / Mens</div>
               <div className="mt-1 text-xs font-medium text-slate-900 space-y-0.5">
                 <div>
@@ -642,7 +676,7 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
               </div>
             </div>
 
-            <div className="bg-white/95 border border-slate-300 rounded-lg p-2.5">
+            <div className="bg-sky-50/75 border border-sky-200/80 rounded-xl p-2.5 shadow-[0_4px_12px_-6px_rgba(14,116,144,0.12)]">
               <div className="text-[11px] font-semibold text-slate-500">Merchandiser(s)</div>
               <div className="mt-1 flex flex-wrap gap-x-2 gap-y-1">
                 {customerRelationSummary.merchandisers.length > 0 ? (
@@ -651,7 +685,7 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
                       key={m}
                       type="button"
                       onClick={() => handlePivotSelect('merchandiser', m)}
-                      className="text-xs font-bold text-indigo-800 hover:underline text-left cursor-pointer"
+                      className="text-xs font-bold text-blue-800 hover:underline text-left cursor-pointer"
                     >
                       {m}
                     </button>
@@ -662,7 +696,7 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
               </div>
             </div>
 
-            <div className="bg-white/95 border border-slate-300 rounded-lg p-2.5">
+            <div className="bg-emerald-50/75 border border-emerald-200/80 rounded-xl p-2.5 shadow-[0_4px_12px_-6px_rgba(4,120,87,0.12)]">
               <div className="text-[11px] font-semibold text-slate-500">Pattern Tech(s)</div>
               <div className="mt-1 space-y-0.5">
                 {customerRelationSummary.patternTechs.length > 0 ? (
@@ -677,12 +711,12 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
               </div>
             </div>
 
-            <div className="bg-white/95 border border-slate-300 rounded-lg p-2.5">
+            <div className="bg-violet-50/75 border border-violet-200/80 rounded-xl p-2.5 shadow-[0_4px_12px_-6px_rgba(109,40,217,0.12)]">
               <div className="text-[11px] font-semibold text-slate-500">Garment Tech(s)</div>
               <div className="mt-1 space-y-0.5">
                 {customerRelationSummary.garmentTechs.length > 0 ? (
                   customerRelationSummary.garmentTechs.map((gt) => (
-                    <div key={gt} className="text-xs font-bold text-sky-900">
+                    <div key={gt} className="text-xs font-bold text-violet-900">
                       {gt}
                     </div>
                   ))
@@ -692,7 +726,7 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
               </div>
             </div>
 
-            <div className="bg-white/95 border border-slate-300 rounded-lg p-2.5">
+            <div className="bg-pink-50/70 border border-pink-200/80 rounded-xl p-2.5 shadow-[0_4px_12px_-6px_rgba(190,24,93,0.1)]">
               <div className="text-[11px] font-semibold text-slate-500">Équipe & Factorie</div>
               <div className="mt-1 text-xs text-slate-800 space-y-0.5">
                 <div>
@@ -709,7 +743,7 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
                   {customerRelationSummary.factories.length > 0 && (
                     <>
                       {' · '}
-                      <span className="font-mono-tabular font-bold text-sky-900">
+                      <span className="font-mono-tabular font-bold text-blue-900">
                         {customerRelationSummary.factories.join(', ')}
                       </span>
                     </>
@@ -722,10 +756,10 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
       )}
 
       {/* Pattern Tech & Garment Tech ↔ Customer Ladies / Mens Table */}
-      <section className="bg-white border border-slate-300 rounded-xl overflow-hidden surface-3d">
-        <div className="px-4 py-2.5 border-b border-slate-300 bg-gradient-to-r from-emerald-100/75 via-sky-50/75 to-indigo-100/75 flex flex-wrap items-center justify-between gap-2">
+      <section className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden surface-3d">
+        <div className="px-4 py-3 border-b border-slate-200 bg-gradient-to-r from-sky-50 via-blue-50/85 to-violet-50/80 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-slate-900">
+            <h3 className="text-sm font-bold text-[#0d2149]">
               Matrice Pattern Tech & Garment Tech ↔ Customer Ladies / Mens ({filteredTechRelations.length})
             </h3>
             <p className="text-xs text-slate-600">
@@ -735,7 +769,7 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
           <button
             type="button"
             onClick={onOpenTechListsModal}
-            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-emerald-900 bg-white border border-emerald-300 rounded-md hover:bg-emerald-50 cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-xl btn-3d-violet cursor-pointer whitespace-nowrap"
           >
             <Edit2 className="w-3 h-3" />
             Mettre à jour la matrice
@@ -750,27 +784,27 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-[13px]">
               <thead>
-                <tr className="border-b-2 border-slate-300 bg-slate-100 text-slate-700 font-bold text-xs">
-                  <th className="py-1 px-2 border-r border-slate-200 whitespace-nowrap">Pattern tech</th>
-                  <th className="py-1 px-2 border-r border-slate-200 whitespace-nowrap">Garment tech</th>
-                  <th className="py-1 px-2 border-r border-slate-200 whitespace-nowrap">Customer ladies</th>
-                  <th className="py-1 px-2 whitespace-nowrap">Customer Mens</th>
+                <tr className="table-head-3d border-b border-blue-900 font-bold text-xs">
+                  <th className="py-2 px-2.5 border-r border-blue-800/70 whitespace-nowrap">Pattern tech</th>
+                  <th className="py-2 px-2.5 border-r border-blue-800/70 whitespace-nowrap">Garment tech</th>
+                  <th className="py-2 px-2.5 border-r border-blue-800/70 whitespace-nowrap">Customer ladies</th>
+                  <th className="py-2 px-2.5 whitespace-nowrap">Customer Mens</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredTechRelations.map((rel, idx) => (
                   <tr
                     key={rel.id}
-                    className={`border-b border-slate-300 transition-colors hover:bg-indigo-50/70 leading-tight ${
-                      idx % 2 === 0 ? 'bg-white' : 'bg-emerald-50/25'
+                    className={`border-b border-slate-200/90 transition-colors hover:bg-blue-100/70 leading-tight ${
+                      PASTEL_ROW_CLASSES[idx % PASTEL_ROW_CLASSES.length]
                     }`}
                   >
-                    <td className="py-0.5 px-2 border-r border-slate-200 whitespace-nowrap">
+                    <td className="py-1 px-2.5 border-r border-slate-200/75 whitespace-nowrap">
                       {rel.patternTech ? (
                         <button
                           type="button"
                           onClick={() => handlePivotSelect('patternTech', rel.patternTech)}
-                          className="font-semibold text-emerald-900 hover:underline cursor-pointer"
+                          className="font-semibold text-emerald-800 hover:underline cursor-pointer"
                         >
                           {rel.patternTech}
                         </button>
@@ -778,12 +812,12 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
                         '—'
                       )}
                     </td>
-                    <td className="py-0.5 px-2 border-r border-slate-200 whitespace-nowrap">
+                    <td className="py-1 px-2.5 border-r border-slate-200/75 whitespace-nowrap">
                       {rel.garmentTech ? (
                         <button
                           type="button"
                           onClick={() => handlePivotSelect('garmentTech', rel.garmentTech)}
-                          className="font-semibold text-sky-900 hover:underline cursor-pointer"
+                          className="font-semibold text-blue-800 hover:underline cursor-pointer"
                         >
                           {rel.garmentTech}
                         </button>
@@ -792,15 +826,15 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
                       )}
                     </td>
                     <td
-                      className={`py-0.5 px-2 border-r border-slate-200 whitespace-nowrap ${
-                        rel.customerLadies ? 'text-slate-900 font-medium' : 'bg-rose-50/70 text-slate-400'
+                      className={`py-1 px-2.5 border-r border-slate-200/75 whitespace-nowrap ${
+                        rel.customerLadies ? 'text-slate-900 font-medium' : 'text-slate-400'
                       }`}
                     >
                       {rel.customerLadies ? (
                         <button
                           type="button"
                           onClick={() => handlePivotSelect('customerLadies', rel.customerLadies)}
-                          className="hover:text-indigo-700 hover:underline cursor-pointer"
+                          className="hover:text-blue-700 hover:underline cursor-pointer"
                         >
                           {rel.customerLadies}
                         </button>
@@ -809,15 +843,15 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
                       )}
                     </td>
                     <td
-                      className={`py-0.5 px-2 whitespace-nowrap ${
-                        rel.customerMens ? 'text-slate-900 font-medium' : 'bg-slate-50/60 text-slate-400'
+                      className={`py-1 px-2.5 whitespace-nowrap ${
+                        rel.customerMens ? 'text-slate-900 font-medium' : 'text-slate-400'
                       }`}
                     >
                       {rel.customerMens ? (
                         <button
                           type="button"
                           onClick={() => handlePivotSelect('customerMens', rel.customerMens)}
-                          className="hover:text-indigo-700 hover:underline cursor-pointer"
+                          className="hover:text-blue-700 hover:underline cursor-pointer"
                         >
                           {rel.customerMens}
                         </button>
@@ -835,8 +869,8 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
 
       {/* 3D Pastel Genealogy Cards */}
       {filteredNodes.length === 0 ? (
-        <div className="bg-white border border-slate-300 rounded-xl p-10 text-center space-y-3 surface-3d">
-          <GitBranch className="w-8 h-8 text-slate-400 mx-auto" />
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-10 text-center space-y-3 surface-3d">
+          <GitBranch className="w-8 h-8 text-blue-400 mx-auto" />
           <p className="text-sm font-medium text-slate-900">
             Aucun rattachement dans l’arbre principal pour ce filtre
           </p>
@@ -846,7 +880,7 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
           <button
             type="button"
             onClick={handleReset}
-            className="px-4 py-2 text-xs font-medium text-white bg-indigo-700 rounded-lg hover:bg-indigo-800 btn-3d cursor-pointer"
+            className="px-4 py-2 text-xs font-semibold rounded-xl btn-3d-electric cursor-pointer"
           >
             Afficher tout l’arbre
           </button>
@@ -858,27 +892,29 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
             return (
               <div
                 key={exec.salesExecutive}
-                className={`bg-white border rounded-xl overflow-hidden flex flex-col ${palette.bevel}`}
+                className={`bg-white border rounded-2xl overflow-hidden flex flex-col ${palette.bevel}`}
               >
-                {/* Sales Executive Light Pastel 3D Header */}
+                {/* Sales Executive Dark Blue / Jewel 3D Header */}
                 <div className={`px-5 py-3 flex items-center justify-between gap-4 ${palette.header}`}>
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <UserCheck className="w-4 h-4 text-slate-700 shrink-0" />
+                    <div className="w-8 h-8 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
+                      <UserCheck className="w-4 h-4 text-white" />
+                    </div>
                     <div className="min-w-0">
-                      <div className="text-[11px] font-medium text-slate-600">Sales Executive</div>
+                      <div className="text-[11px] font-medium text-blue-100/90">Sales Executive</div>
                       <button
                         type="button"
                         onClick={() => handlePivotSelect('salesExecutive', exec.salesExecutive)}
-                        className="text-base font-bold text-slate-900 hover:underline text-left truncate cursor-pointer"
+                        className="text-base font-bold text-white hover:underline text-left truncate cursor-pointer"
                       >
                         {exec.salesExecutive}
                       </button>
                     </div>
                   </div>
                   {exec.salesManagers.length > 0 && (
-                    <div className="text-right text-xs text-slate-700 shrink-0">
+                    <div className="text-right text-xs text-blue-100/90 shrink-0">
                       <div>Sales Manager</div>
-                      <div className="font-semibold text-slate-900">
+                      <div className="font-semibold text-white">
                         {exec.salesManagers.join(', ')}
                       </div>
                     </div>
@@ -886,7 +922,7 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
                 </div>
 
                 {/* Managers -> Factories -> Merchandisers -> Customers */}
-                <div className="divide-y divide-slate-300">
+                <div className="divide-y divide-slate-200">
                   {exec.managers.map((mgr) => (
                     <div key={mgr.merchandisingManager} className="p-4 space-y-3">
                       <div className="flex items-center gap-2 text-xs text-slate-700 pb-1.5 border-b border-slate-200">
@@ -896,7 +932,7 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
                           onClick={() =>
                             handlePivotSelect('merchandisingManager', mgr.merchandisingManager)
                           }
-                          className="font-bold text-slate-900 hover:text-indigo-700 hover:underline cursor-pointer"
+                          className="font-bold text-[#0d2149] hover:text-blue-700 hover:underline cursor-pointer"
                         >
                           {mgr.merchandisingManager}
                         </button>
@@ -906,15 +942,15 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
                         {mgr.factories.map((fac) => (
                           <div
                             key={fac.factory}
-                            className={`rounded-xl border p-3 space-y-2.5 ${getFactorySurfaceClass(fac.factory)}`}
+                            className={`rounded-2xl border p-3 space-y-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] ${getFactorySurfaceClass(fac.factory)}`}
                           >
                             <div className="flex items-center gap-2">
-                              <Building2 className="w-3.5 h-3.5 text-slate-700" />
+                              <Building2 className="w-3.5 h-3.5 text-[#0d2149]" />
                               <span className="text-xs text-slate-600">Factorie :</span>
                               <button
                                 type="button"
                                 onClick={() => handlePivotSelect('factory', fac.factory)}
-                                className="text-xs font-bold text-slate-900 hover:underline cursor-pointer"
+                                className="text-xs font-bold text-[#0d2149] hover:underline cursor-pointer"
                               >
                                 {fac.factory}
                               </button>
@@ -924,34 +960,34 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
                               {fac.merchandisers.map((merch) => (
                                 <div
                                   key={merch.merchandiser}
-                                  className="bg-white border border-slate-300 rounded-lg overflow-hidden shadow-[0_2px_0_0_#cbd5e1]"
+                                  className="bg-white border border-slate-200/90 rounded-xl overflow-hidden shadow-[0_6px_14px_-8px_rgba(15,23,42,0.18)]"
                                 >
-                                  <div className="px-3 py-1.5 bg-slate-100/85 border-b border-slate-300 flex items-center justify-between gap-2">
+                                  <div className="px-3 py-1.5 bg-gradient-to-r from-sky-50 via-blue-50/85 to-violet-50/75 border-b border-slate-200 flex items-center justify-between gap-2">
                                     <div className="flex items-center gap-2 min-w-0">
-                                      <Users className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                                      <Users className="w-3.5 h-3.5 text-blue-700 shrink-0" />
                                       <span className="text-xs text-slate-500">Merchandiser :</span>
                                       <button
                                         type="button"
                                         onClick={() =>
                                           handlePivotSelect('merchandiser', merch.merchandiser)
                                         }
-                                        className="text-xs font-bold text-slate-900 hover:text-indigo-700 hover:underline truncate cursor-pointer"
+                                        className="text-xs font-bold text-[#0d2149] hover:text-blue-700 hover:underline truncate cursor-pointer"
                                       >
                                         {merch.merchandiser}
                                       </button>
                                     </div>
-                                    <span className="text-[11px] font-medium text-slate-600 tabular-nums shrink-0">
+                                    <span className="text-[11px] font-semibold text-blue-900/80 tabular-nums shrink-0">
                                       {merch.nodes.length} client{merch.nodes.length > 1 ? 's' : ''}
                                     </span>
                                   </div>
 
-                                  <div className="divide-y divide-slate-300">
+                                  <div className="divide-y divide-slate-200/80">
                                     {merch.nodes.map((node, nodeIdx) => (
                                       <div
                                         key={node.id}
-                                        className={`flex items-center justify-between gap-2 px-2.5 py-1 text-xs transition-colors ${
-                                          nodeIdx % 2 === 0 ? 'bg-white' : 'bg-sky-50/40'
-                                        } hover:bg-indigo-50/70`}
+                                        className={`flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs transition-colors ${
+                                          PASTEL_ROW_CLASSES[nodeIdx % PASTEL_ROW_CLASSES.length]
+                                        } hover:bg-blue-100/70`}
                                       >
                                         <div className="min-w-0 flex-1">
                                           <button
@@ -959,9 +995,9 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
                                             onClick={() =>
                                               handlePivotSelect('customer', node.customer)
                                             }
-                                            className="font-semibold text-slate-900 hover:text-indigo-700 text-left flex items-center gap-1 min-w-0 cursor-pointer"
+                                            className="font-semibold text-slate-900 hover:text-blue-700 text-left flex items-center gap-1 min-w-0 cursor-pointer"
                                           >
-                                            <ChevronRight className="w-3 h-3 text-slate-400 shrink-0" />
+                                            <ChevronRight className="w-3 h-3 text-blue-500 shrink-0" />
                                             <span className="truncate">{node.customer}</span>
                                           </button>
                                           {(node.customerMens ||
@@ -991,7 +1027,7 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
                                                 <span aria-hidden="true">·</span>
                                               )}
                                               {node.garmentTech && (
-                                                <span className="text-sky-800 font-medium">
+                                                <span className="text-blue-800 font-medium">
                                                   GT: {node.garmentTech}
                                                 </span>
                                               )}
@@ -1003,7 +1039,7 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
                                           <button
                                             type="button"
                                             onClick={() => onCreateEntryForLineage(node)}
-                                            className="px-2 py-0.5 text-[11px] font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded transition-colors cursor-pointer whitespace-nowrap"
+                                            className="px-2 py-0.5 text-[11px] font-semibold rounded-lg btn-3d-electric cursor-pointer whitespace-nowrap"
                                           >
                                             + Cost/Ord
                                           </button>
@@ -1011,7 +1047,7 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
                                             type="button"
                                             onClick={() => onEditOrgNode(node)}
                                             aria-label={`Modifier ${node.customer}`}
-                                            className="p-1 text-slate-500 hover:text-slate-900 rounded transition-colors cursor-pointer"
+                                            className="p-1 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
                                           >
                                             <Edit2 className="w-3.5 h-3.5" />
                                           </button>
@@ -1022,7 +1058,7 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
                                                 onDeleteOrgNode(node);
                                                 setConfirmDeleteId(null);
                                               }}
-                                              className="px-2 py-0.5 text-[11px] font-medium text-white bg-red-600 rounded hover:bg-red-700 cursor-pointer"
+                                              className="px-2 py-0.5 text-[11px] font-semibold rounded-lg btn-3d-danger cursor-pointer"
                                             >
                                               Confirmer
                                             </button>
@@ -1031,7 +1067,7 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
                                               type="button"
                                               onClick={() => setConfirmDeleteId(node.id)}
                                               aria-label={`Supprimer ${node.customer}`}
-                                              className="p-1 text-slate-500 hover:text-red-700 rounded transition-colors cursor-pointer"
+                                              className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
                                             >
                                               <Trash2 className="w-3.5 h-3.5" />
                                             </button>
@@ -1056,17 +1092,17 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
       )}
 
       {/* Flat Lineage Recap Table with Garment Tech, Pattern Tech, Customer Mens, Customer Ladies */}
-      <section className="bg-white border border-slate-300 rounded-xl overflow-hidden surface-3d">
-        <div className="px-4 py-3 border-b border-slate-300 bg-gradient-to-r from-sky-100/70 via-indigo-50/70 to-emerald-100/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <section className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden surface-3d">
+        <div className="px-4 py-3 border-b border-slate-200 bg-gradient-to-r from-sky-50 via-blue-50/85 to-violet-50/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-slate-900">
+            <h3 className="text-sm font-bold text-[#0d2149]">
               Tableau Récapitulatif de la Sélection
             </h3>
             <p className="text-xs text-slate-600">
               Correspondance directe : Sales, Merch. Manager, Factorie, Merchandiser, Customer Mens / Ladies, Garment Tech et Pattern Tech.
             </p>
           </div>
-          <span className="text-xs font-mono-tabular font-medium text-slate-700">
+          <span className="text-xs font-mono-tabular font-semibold text-[#0d2149]">
             {filteredNodes.length} ligne{filteredNodes.length > 1 ? 's' : ''}
           </span>
         </div>
@@ -1074,59 +1110,59 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-[13px]">
             <thead>
-              <tr className="border-b-2 border-slate-300 bg-slate-100 text-slate-700 font-bold text-xs">
-                <th className="py-1 px-1.5 whitespace-nowrap border-r border-slate-200">Sales Exec</th>
-                <th className="py-1 px-1.5 whitespace-nowrap border-r border-slate-200">Merch. Mgr</th>
-                <th className="py-1 px-1.5 whitespace-nowrap border-r border-slate-200">Fac.</th>
-                <th className="py-1 px-1.5 whitespace-nowrap border-r border-slate-200">Merchandiser</th>
-                <th className="py-1 px-1.5 whitespace-nowrap border-r border-slate-200">Customer</th>
-                <th className="py-1 px-1.5 whitespace-nowrap border-r border-slate-200">Cust. Ladies</th>
-                <th className="py-1 px-1.5 whitespace-nowrap border-r border-slate-200">Cust. Mens</th>
-                <th className="py-1 px-1.5 whitespace-nowrap border-r border-slate-200">Pattern Tech</th>
-                <th className="py-1 px-1.5 whitespace-nowrap border-r border-slate-200">Garment Tech</th>
-                <th className="py-1 px-1.5 text-right whitespace-nowrap">Action</th>
+              <tr className="table-head-3d border-b border-blue-900 font-bold text-xs">
+                <th className="py-2 px-2 whitespace-nowrap border-r border-blue-800/70">Sales Exec</th>
+                <th className="py-2 px-2 whitespace-nowrap border-r border-blue-800/70">Merch. Mgr</th>
+                <th className="py-2 px-2 whitespace-nowrap border-r border-blue-800/70">Fac.</th>
+                <th className="py-2 px-2 whitespace-nowrap border-r border-blue-800/70">Merchandiser</th>
+                <th className="py-2 px-2 whitespace-nowrap border-r border-blue-800/70">Customer</th>
+                <th className="py-2 px-2 whitespace-nowrap border-r border-blue-800/70">Cust. Ladies</th>
+                <th className="py-2 px-2 whitespace-nowrap border-r border-blue-800/70">Cust. Mens</th>
+                <th className="py-2 px-2 whitespace-nowrap border-r border-blue-800/70">Pattern Tech</th>
+                <th className="py-2 px-2 whitespace-nowrap border-r border-blue-800/70">Garment Tech</th>
+                <th className="py-2 px-2 text-right whitespace-nowrap">Action</th>
               </tr>
             </thead>
             <tbody>
               {filteredNodes.map((node, idx) => (
                 <tr
                   key={node.id}
-                  className={`border-b border-slate-300 transition-colors hover:bg-indigo-50/70 leading-tight ${
-                    idx % 2 === 0 ? 'bg-white' : 'bg-sky-50/35'
+                  className={`border-b border-slate-200/90 transition-colors hover:bg-blue-100/70 leading-tight ${
+                    PASTEL_ROW_CLASSES[idx % PASTEL_ROW_CLASSES.length]
                   }`}
                 >
-                  <td className="py-0.5 px-1.5 font-semibold text-slate-900 border-r border-slate-200 whitespace-nowrap">
+                  <td className="py-1 px-2 font-semibold text-slate-900 border-r border-slate-200/75 whitespace-nowrap">
                     {node.salesExecutive}
                   </td>
-                  <td className="py-0.5 px-1.5 text-slate-800 border-r border-slate-200 whitespace-nowrap">
+                  <td className="py-1 px-2 text-slate-800 border-r border-slate-200/75 whitespace-nowrap">
                     {node.merchandisingManager}
                   </td>
-                  <td className="py-0.5 px-1.5 font-mono-tabular font-semibold text-sky-900 bg-sky-50/50 border-r border-slate-200 whitespace-nowrap">
+                  <td className="py-1 px-2 font-mono-tabular font-semibold text-blue-900 border-r border-slate-200/75 whitespace-nowrap">
                     {node.factory}
                   </td>
-                  <td className="py-0.5 px-1.5 text-slate-900 border-r border-slate-200 whitespace-nowrap">
+                  <td className="py-1 px-2 text-slate-900 border-r border-slate-200/75 whitespace-nowrap">
                     {node.merchandiser}
                   </td>
-                  <td className="py-0.5 px-1.5 font-semibold text-slate-900 border-r border-slate-200 whitespace-nowrap">
+                  <td className="py-1 px-2 font-semibold text-slate-900 border-r border-slate-200/75 whitespace-nowrap">
                     {node.customer}
                   </td>
-                  <td className="py-0.5 px-1.5 text-slate-700 border-r border-slate-200 whitespace-nowrap">
+                  <td className="py-1 px-2 text-slate-700 border-r border-slate-200/75 whitespace-nowrap">
                     {node.customerLadies || '—'}
                   </td>
-                  <td className="py-0.5 px-1.5 text-slate-700 border-r border-slate-200 whitespace-nowrap">
+                  <td className="py-1 px-2 text-slate-700 border-r border-slate-200/75 whitespace-nowrap">
                     {node.customerMens || '—'}
                   </td>
-                  <td className="py-0.5 px-1.5 text-emerald-900 font-medium border-r border-slate-200 whitespace-nowrap">
+                  <td className="py-1 px-2 text-emerald-800 font-medium border-r border-slate-200/75 whitespace-nowrap">
                     {node.patternTech || '—'}
                   </td>
-                  <td className="py-0.5 px-1.5 text-sky-900 font-medium border-r border-slate-200 whitespace-nowrap">
+                  <td className="py-1 px-2 text-blue-800 font-medium border-r border-slate-200/75 whitespace-nowrap">
                     {node.garmentTech || '—'}
                   </td>
-                  <td className="py-0.5 px-1.5 text-right whitespace-nowrap">
+                  <td className="py-1 px-2 text-right whitespace-nowrap">
                     <button
                       type="button"
                       onClick={() => onCreateEntryForLineage(node)}
-                      className="text-indigo-700 hover:underline font-semibold cursor-pointer whitespace-nowrap text-xs"
+                      className="text-blue-700 hover:text-blue-900 hover:underline font-semibold cursor-pointer whitespace-nowrap text-xs"
                     >
                       + Saisir Cost/Ord
                     </button>
@@ -1139,10 +1175,10 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
       </section>
 
       {/* Related Costing & Ordering Entries */}
-      <section className="bg-white border border-slate-300 rounded-xl overflow-hidden surface-3d">
-        <div className="px-4 py-2.5 border-b border-slate-300 bg-gradient-to-r from-emerald-100/70 via-teal-50/60 to-sky-100/70 flex items-center justify-between">
+      <section className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden surface-3d">
+        <div className="px-4 py-3 border-b border-slate-200 bg-gradient-to-r from-violet-50 via-sky-50/80 to-blue-50/85 flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-semibold text-slate-900">
+            <h3 className="text-sm font-bold text-[#0d2149]">
               Costings & Orderings associés ({relatedEntries.length})
             </h3>
             <p className="text-xs text-slate-600">
@@ -1158,35 +1194,35 @@ export const GenealogyExplorer: React.FC<GenealogyExplorerProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-[13px]">
               <thead>
-                <tr className="border-b-2 border-slate-300 bg-slate-100 text-slate-700 font-bold text-xs">
-                  <th className="py-1 px-2 border-r border-slate-200">Date</th>
-                  <th className="py-1 px-2 border-r border-slate-200">Saison</th>
-                  <th className="py-1 px-2 border-r border-slate-200">Customer</th>
-                  <th className="py-1 px-2 border-r border-slate-200">Style</th>
-                  <th className="py-1 px-2 border-r border-slate-200">Type</th>
-                  <th className="py-1 px-2 text-right border-r border-slate-200">CU</th>
-                  <th className="py-1 px-2 border-r border-slate-200">Type Fabric</th>
-                  <th className="py-1 px-2 text-right">Ouvrir</th>
+                <tr className="table-head-3d border-b border-blue-900 font-bold text-xs">
+                  <th className="py-2 px-2.5 border-r border-blue-800/70">Date</th>
+                  <th className="py-2 px-2.5 border-r border-blue-800/70">Saison</th>
+                  <th className="py-2 px-2.5 border-r border-blue-800/70">Customer</th>
+                  <th className="py-2 px-2.5 border-r border-blue-800/70">Style</th>
+                  <th className="py-2 px-2.5 border-r border-blue-800/70">Type</th>
+                  <th className="py-2 px-2.5 text-right border-r border-blue-800/70">CU</th>
+                  <th className="py-2 px-2.5 border-r border-blue-800/70">Type Fabric</th>
+                  <th className="py-2 px-2.5 text-right">Ouvrir</th>
                 </tr>
               </thead>
               <tbody>
                 {relatedEntries.map((entry, idx) => (
                   <tr
                     key={entry.id}
-                    className={`border-b border-slate-300 transition-colors hover:bg-indigo-50/70 leading-tight ${
-                      idx % 2 === 0 ? 'bg-white' : 'bg-emerald-50/30'
+                    className={`border-b border-slate-200/90 transition-colors hover:bg-blue-100/70 leading-tight ${
+                      PASTEL_ROW_CLASSES[idx % PASTEL_ROW_CLASSES.length]
                     }`}
                   >
-                    <td className="py-0.5 px-2 font-mono-tabular text-slate-800 whitespace-nowrap border-r border-slate-200">
+                    <td className="py-1 px-2.5 font-mono-tabular text-slate-800 whitespace-nowrap border-r border-slate-200/75">
                       {formatShortDate(entry.date)}
                     </td>
-                    <td className="py-0.5 px-2 text-slate-800 border-r border-slate-200">{entry.season}</td>
-                    <td className="py-0.5 px-2 font-semibold text-slate-900 border-r border-slate-200">
+                    <td className="py-1 px-2.5 text-slate-800 border-r border-slate-200/75">{entry.season}</td>
+                    <td className="py-1 px-2.5 font-semibold text-slate-900 border-r border-slate-200/75">
                       {entry.customer}
                     </td>
-                    <td className="py-0.5 px-2 text-slate-900 border-r border-slate-200">{entry.style}</td>
+                    <td className="py-1 px-2.5 text-slate-900 border-r border-slate-200/75">{entry.style}</td>
                     <td
-                      className={`py-0.5 px-2 font-bold border-r border-slate-200 ${
+                      className={`py-1 px-2.5 font-bold border-r border-slate-200/75 ${
                         entry.entryType === 'Costing'
                           ? 'bg-yellow-200/90 text-yellow-950'
                           : entry.entryType === 'Ordering'

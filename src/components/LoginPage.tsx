@@ -149,9 +149,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
   return (
     <div className="min-h-screen w-full flex items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-4xl bg-white/95 border border-slate-300 rounded-2xl overflow-hidden surface-3d grid grid-cols-1 md:grid-cols-12 items-stretch">
-        {/* Left Studio Visual Panel */}
-        <div className="md:col-span-6 bg-gradient-to-br from-sky-50 via-indigo-50/70 to-slate-100 border-b md:border-b-0 md:border-r border-slate-200 p-6 flex flex-col justify-between gap-5">
+      <div className="w-full max-w-4xl bg-white/95 border border-slate-200/90 rounded-2xl overflow-hidden surface-3d grid grid-cols-1 md:grid-cols-12 items-stretch">
+        {/* Left Studio Visual Panel — Dark Blue 3D SaaS */}
+        <div className="md:col-span-6 sidebar-3d-bg border-b md:border-b-0 md:border-r border-blue-900/60 p-6 flex flex-col justify-between gap-5 text-white">
           <div className="flex items-center gap-3">
             {!logoImgError ? (
               <img
@@ -159,24 +159,24 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 alt="Logo 3D Cost - Ord Textile Chemise"
                 referrerPolicy="no-referrer"
                 onError={() => setLogoImgError(true)}
-                className="w-14 h-14 rounded-xl object-cover border border-slate-300 shadow-sm shrink-0 bg-white"
+                className="w-14 h-14 rounded-2xl object-cover border border-white/25 shadow-lg shrink-0 bg-white"
               />
             ) : (
-              <div className="w-14 h-14 rounded-xl bg-indigo-700 text-white font-display font-bold text-lg flex items-center justify-center border border-indigo-800 shrink-0">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-b from-blue-500 to-blue-700 text-white font-display font-bold text-lg flex items-center justify-center border border-blue-400/50 shadow-lg shrink-0">
                 C-O
               </div>
             )}
             <div className="min-w-0">
-              <div className="font-display text-xl font-bold tracking-tight text-slate-900">
+              <div className="font-display text-xl font-bold tracking-tight text-white">
                 Cost - Ord
               </div>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-blue-200">
                 Suivi Costing &amp; Ordering · Généalogie Textile
               </p>
             </div>
           </div>
 
-          <div className="rounded-xl overflow-hidden border border-slate-300/90 bg-slate-100 shadow-sm aspect-[16/9] w-full">
+          <div className="rounded-2xl overflow-hidden border border-white/20 bg-blue-950/60 shadow-[0_14px_28px_-12px_rgba(2,6,23,0.75)] aspect-[16/9] w-full">
             {!bannerImgError ? (
               <img
                 src="/src/assets/images/cost_ord_shirt_banner_1796287757693.jpg"
@@ -186,17 +186,17 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 className="w-full h-full object-cover"
               />
             ) : (
-              <div className="w-full h-full bg-gradient-to-br from-sky-100 via-white to-indigo-100 flex items-center justify-center text-xs font-medium text-slate-600">
+              <div className="w-full h-full bg-gradient-to-br from-blue-900 via-indigo-900 to-slate-900 flex items-center justify-center text-xs font-medium text-blue-100">
                 Atelier Costing &amp; Ordering
               </div>
             )}
           </div>
 
           <div className="space-y-1">
-            <p className="text-xs font-semibold text-slate-800">
+            <p className="text-xs font-semibold text-white">
               Base quotidienne &amp; arbre Merchandising / Tech
             </p>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
+            <p className="text-[11px] text-blue-100/80 leading-relaxed">
               Centralisez vos fiches Costing et Ordering par semaine, pilotez vos consommations CU
               et retrouvez instantanément les équipes associées à chaque client.
             </p>
@@ -206,7 +206,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         {/* Right Auth Card */}
         <div className="md:col-span-6 p-6 sm:p-8 flex flex-col justify-center bg-white">
           <div className="space-y-1.5 mb-5">
-            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700">
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700">
               <ShieldCheck className="w-4 h-4" />
               <span>
                 {!backendAvailable
@@ -286,7 +286,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="nom@domaine.com"
-                  className="w-full h-10 pl-9 pr-3 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                  className="w-full h-10 pl-9 pr-3 text-sm border border-slate-300 rounded-xl bg-white text-slate-900 focus:outline-none focus:border-blue-600"
                 />
               </div>
             </div>
@@ -309,7 +309,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full h-10 pl-9 pr-10 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                  className="w-full h-10 pl-9 pr-10 text-sm border border-slate-300 rounded-xl bg-white text-slate-900 focus:outline-none focus:border-blue-600"
                 />
                 <button
                   type="button"
@@ -342,7 +342,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full h-10 pl-9 pr-3 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                    className="w-full h-10 pl-9 pr-3 text-sm border border-slate-300 rounded-xl bg-white text-slate-900 focus:outline-none focus:border-blue-600"
                   />
                 </div>
               </div>
@@ -351,7 +351,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             <button
               type="submit"
               disabled={submitting}
-              className="w-full h-10 inline-flex items-center justify-center gap-2 px-4 text-sm font-semibold text-white bg-indigo-700 rounded-lg hover:bg-indigo-800 btn-3d disabled:opacity-60 transition-colors cursor-pointer"
+              className="w-full h-10 inline-flex items-center justify-center gap-2 px-4 text-sm font-semibold rounded-xl btn-3d-electric disabled:opacity-60 cursor-pointer"
             >
               {isClaimOrRegister ? <UserPlus className="w-4 h-4" /> : <LogIn className="w-4 h-4" />}
               <span>
@@ -374,7 +374,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   setErrorMsg('');
                   setFirebaseSignUpMode((prev) => !prev);
                 }}
-                className="text-xs font-medium text-indigo-700 hover:underline cursor-pointer"
+                className="text-xs font-medium text-blue-700 hover:underline cursor-pointer"
               >
                 {firebaseSignUpMode
                   ? 'Déjà un compte ? Se connecter'
@@ -387,7 +387,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             <button
               type="button"
               onClick={onGoogleSignIn}
-              className="w-full h-9 inline-flex items-center justify-center gap-2 px-3 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-300 rounded-lg hover:bg-white btn-3d-light cursor-pointer"
+              className="w-full h-9 inline-flex items-center justify-center gap-2 px-3 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-300 rounded-xl hover:bg-white btn-3d-light cursor-pointer"
             >
               <span>Connexion Google (Synchronisation Firestore)</span>
             </button>
