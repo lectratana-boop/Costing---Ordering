@@ -226,6 +226,7 @@ export default function App() {
   const seededUidRef = useRef<string | null>(null);
   const seededTechMemberUidRef = useRef<string | null>(null);
   const seededTechRelUidRef = useRef<string | null>(null);
+  const cleanedCompletedTaskIdsRef = useRef<Set<string>>(new Set());
 
   // Modals
   const [entryModalOpen, setEntryModalOpen] = useState(false);
@@ -753,6 +754,36 @@ export default function App() {
       unsubPendingTasks();
     };
   }, [authReady, user]);
+
+  // Clean up any pending task already marked Terminé and confirmed present on the work list
+  useEffect(() => {
+    if (pendingTasks.length === 0 || entries.length === 0) return;
+    const entryIds = new Set(entries.map((e) => e.id));
+    const staleCompleted = pendingTasks.filter(
+      (t) =>
+        t.status === 'Terminé' &&
+        Boolean(t.linkedEntryId) &&
+        entryIds.has(t.linkedEntryId as string) &&
+        !cleanedCompletedTaskIdsRef.current.has(t.id)
+    );
+    if (staleCompleted.length === 0) return;
+
+    staleCompleted.forEach((t) => cleanedCompletedTaskIdsRef.current.add(t.id));
+
+    if (!canUseCloudDb || !user) {
+      const toRemove = new Set(staleCompleted.map((t) => t.id));
+      setLocalPendingTasks((prev) => prev.filter((t) => !toRemove.has(t.id)));
+      return;
+    }
+
+    const batch = writeBatch(db);
+    staleCompleted.forEach((t) => {
+      batch.delete(doc(db, 'pendingTasks', t.id));
+    });
+    batch.commit().catch((err) => {
+      handleFirestoreError(err, OperationType.DELETE, `pendingTasks/${staleCompleted[0].id}`);
+    });
+  }, [pendingTasks, entries, canUseCloudDb, user]);
 
   const seedMissingTechMembers = async (uid: string) => {
     const safePrefix = uid.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 16);
@@ -1656,13 +1687,14 @@ export default function App() {
 
   const handleAddPendingTask = async (payload: PendingTaskPayload) => {
     const newId = createSafeId('task');
-    let linkedEntryId: string | undefined;
 
+    // If created directly as Terminé, place it straight onto the work list + open Grand Zoom (do not keep in pending)
     if (payload.status === 'Terminé') {
-      linkedEntryId = await promotePendingTaskToEntry({
+      await promotePendingTaskToEntry({
         id: newId,
         ...payload,
       });
+      return;
     }
 
     if (!canUseCloudDb || !user) {
@@ -1673,12 +1705,9 @@ export default function App() {
         createdAt: now,
         updatedAt: now,
         ...payload,
-        ...(linkedEntryId ? { linkedEntryId } : {}),
       };
       setLocalPendingTasks((prev) => [newTask, ...prev]);
-      if (payload.status !== 'Terminé') {
-        showToast('Tâche pending ajoutée.');
-      }
+      showToast('Tâche pending ajoutée.');
       return;
     }
 
@@ -1686,13 +1715,10 @@ export default function App() {
       await setDoc(doc(db, 'pendingTasks', newId), {
         ownerId: user.uid,
         ...payload,
-        ...(linkedEntryId ? { linkedEntryId } : {}),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-      if (payload.status !== 'Terminé') {
-        showToast('Tâche pending enregistrée.');
-      }
+      showToast('Tâche pending enregistrée.');
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, `pendingTasks/${newId}`);
     }
@@ -1703,17 +1729,26 @@ export default function App() {
     payload: PendingTaskPayload
   ) => {
     const existingTask = pendingTasks.find((t) => t.id === taskId);
-    let linkedEntryId = existingTask?.linkedEntryId;
-    const shouldPromoteAndZoom =
-      payload.status === 'Terminé' &&
-      (existingTask?.status !== 'Terminé' || !linkedEntryId || !entries.some((e) => e.id === linkedEntryId));
 
-    if (shouldPromoteAndZoom) {
-      linkedEntryId = await promotePendingTaskToEntry({
+    // When a pending task is completed, move it to the work list, open Grand Zoom, and remove it from pending tasks
+    if (payload.status === 'Terminé') {
+      await promotePendingTaskToEntry({
         id: taskId,
         ...payload,
-        linkedEntryId,
+        linkedEntryId: existingTask?.linkedEntryId,
       });
+
+      if (!canUseCloudDb || !user) {
+        setLocalPendingTasks((prev) => prev.filter((t) => t.id !== taskId));
+        return;
+      }
+
+      try {
+        await deleteDoc(doc(db, 'pendingTasks', taskId));
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, `pendingTasks/${taskId}`);
+      }
+      return;
     }
 
     if (!canUseCloudDb || !user) {
@@ -1723,27 +1758,21 @@ export default function App() {
             ? {
                 ...t,
                 ...payload,
-                ...(linkedEntryId ? { linkedEntryId } : {}),
                 updatedAt: Date.now(),
               }
             : t
         )
       );
-      if (!shouldPromoteAndZoom) {
-        showToast('Tâche pending mise à jour.');
-      }
+      showToast('Tâche pending mise à jour.');
       return;
     }
 
     try {
       await updateDoc(doc(db, 'pendingTasks', taskId), {
         ...payload,
-        ...(linkedEntryId ? { linkedEntryId } : {}),
         updatedAt: serverTimestamp(),
       });
-      if (!shouldPromoteAndZoom) {
-        showToast('Tâche pending mise à jour.');
-      }
+      showToast('Tâche pending mise à jour.');
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `pendingTasks/${taskId}`);
     }
@@ -1766,30 +1795,15 @@ export default function App() {
   };
 
   const handleOpenPendingLinkedEntry = async (task: PendingTask) => {
-    const todayIso = new Date().toISOString().slice(0, 10);
-    const linkedId = await promotePendingTaskToEntry(task);
-    if (linkedId && linkedId !== task.linkedEntryId) {
+    await promotePendingTaskToEntry(task);
+    if (task.status === 'Terminé') {
       if (!canUseCloudDb || !user) {
-        setLocalPendingTasks((prev) =>
-          prev.map((t) => (t.id === task.id ? { ...t, linkedEntryId: linkedId } : t))
-        );
+        setLocalPendingTasks((prev) => prev.filter((t) => t.id !== task.id));
       } else {
         try {
-          await updateDoc(doc(db, 'pendingTasks', task.id), {
-            date: task.date && /^\d{4}-\d{2}-\d{2}$/.test(task.date) ? task.date : todayIso,
-            season: task.season || 'SS27',
-            entryType: task.entryType || 'Costing',
-            customer: task.customer,
-            style: task.style,
-            merchandiser: task.merchandiser || '',
-            patternTechStatus: task.patternTechStatus || 'Not Done',
-            quantity: Number(task.quantity) || 0,
-            status: task.status,
-            linkedEntryId: linkedId,
-            updatedAt: serverTimestamp(),
-          });
+          await deleteDoc(doc(db, 'pendingTasks', task.id));
         } catch (err) {
-          handleFirestoreError(err, OperationType.UPDATE, `pendingTasks/${task.id}`);
+          handleFirestoreError(err, OperationType.DELETE, `pendingTasks/${task.id}`);
         }
       }
     }
