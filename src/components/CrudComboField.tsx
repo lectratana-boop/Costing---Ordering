@@ -14,6 +14,7 @@ interface CrudComboFieldProps {
   maxLength: number;
   disabled?: boolean;
   compact?: boolean;
+  zoomed?: boolean;
   showFactoryInCrud?: boolean;
   defaultFactory?: string;
   getCurrentFactory?: (name: string) => string;
@@ -38,6 +39,7 @@ export const CrudComboField: React.FC<CrudComboFieldProps> = ({
   maxLength,
   disabled = false,
   compact = false,
+  zoomed = false,
   showFactoryInCrud = false,
   defaultFactory = 'TANA',
   getCurrentFactory,
@@ -181,17 +183,24 @@ export const CrudComboField: React.FC<CrudComboFieldProps> = ({
     }
   };
 
-  const inputHeight = compact ? 'h-[22px] px-1.5 py-0 text-[11px]' : 'h-[24px] px-2 py-0.5 text-[11px]';
-  const btnSize = compact ? 'h-[22px] w-[22px]' : 'h-[24px] w-[24px]';
-  const iconSize = 'w-3 h-3';
+  const inputHeight = zoomed
+    ? 'h-9 px-3 py-1.5 text-sm rounded-lg'
+    : compact
+    ? 'h-[22px] px-1.5 py-0 text-[11px] rounded-md'
+    : 'h-[24px] px-2 py-0.5 text-[11px] rounded-md';
+  const btnSize = zoomed ? 'h-9 w-9 rounded-lg' : compact ? 'h-[22px] w-[22px] rounded-md' : 'h-[24px] w-[24px] rounded-md';
+  const iconSize = zoomed ? 'w-4 h-4' : 'w-3 h-3';
+  const labelClass = zoomed
+    ? 'block font-semibold mb-1 text-xs text-slate-800 leading-tight'
+    : 'block font-medium mb-0.5 text-[10px] text-slate-700 leading-tight';
 
   return (
     <div className={className}>
-      <label className="block font-medium mb-0.5 text-[10px] text-slate-700 leading-tight">
+      <label className={labelClass}>
         {label} {required && <span className="text-red-600">*</span>}
       </label>
 
-      <div className="flex items-center gap-0.5">
+      <div className={`flex items-center ${zoomed ? 'gap-1.5' : 'gap-0.5'}`}>
         <input
           type="text"
           required={required}
@@ -204,7 +213,7 @@ export const CrudComboField: React.FC<CrudComboFieldProps> = ({
             onChange(e.target.value);
             if (mode === 'delete') setMode('none');
           }}
-          className={`w-full min-w-0 border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-blue-600 ${inputHeight} ${inputClassName}`}
+          className={`w-full min-w-0 border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-blue-600 ${inputHeight} ${inputClassName}`}
         />
 
         <button
@@ -213,7 +222,7 @@ export const CrudComboField: React.FC<CrudComboFieldProps> = ({
           onClick={openAdd}
           title={`Ajouter (${label})`}
           aria-label={`Ajouter ${label}`}
-          className={`${btnSize} shrink-0 inline-flex items-center justify-center rounded-md border transition-colors cursor-pointer disabled:opacity-40 ${
+          className={`${btnSize} shrink-0 inline-flex items-center justify-center border transition-colors cursor-pointer disabled:opacity-40 ${
             mode === 'add'
               ? 'bg-blue-600 text-white border-blue-700 shadow-xs'
               : 'bg-blue-50 text-blue-700 border-blue-300 hover:bg-blue-100'
@@ -228,7 +237,7 @@ export const CrudComboField: React.FC<CrudComboFieldProps> = ({
           onClick={openEdit}
           title={`Modifier un nom existant (${label})`}
           aria-label={`Modifier ${label}`}
-          className={`${btnSize} shrink-0 inline-flex items-center justify-center rounded-md border transition-colors cursor-pointer disabled:opacity-40 ${
+          className={`${btnSize} shrink-0 inline-flex items-center justify-center border transition-colors cursor-pointer disabled:opacity-40 ${
             mode === 'edit'
               ? 'bg-amber-600 text-white border-amber-700 shadow-xs'
               : 'bg-amber-50 text-amber-700 border-amber-300 hover:bg-amber-100'
@@ -243,7 +252,7 @@ export const CrudComboField: React.FC<CrudComboFieldProps> = ({
           onClick={openDelete}
           title={`Supprimer (${label})`}
           aria-label={`Supprimer ${label}`}
-          className={`${btnSize} shrink-0 inline-flex items-center justify-center rounded-md border transition-colors cursor-pointer disabled:opacity-40 ${
+          className={`${btnSize} shrink-0 inline-flex items-center justify-center border transition-colors cursor-pointer disabled:opacity-40 ${
             mode === 'delete'
               ? 'bg-rose-600 text-white border-rose-700 shadow-xs'
               : 'bg-rose-50 text-rose-700 border-rose-300 hover:bg-rose-100'

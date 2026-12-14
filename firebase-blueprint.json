@@ -335,7 +335,7 @@
     },
     "PendingTask": {
       "title": "PendingTask",
-      "description": "Pending task item tracking customer, style, quantity, and En cours / Terminé status.",
+      "description": "Pending task item tracking date, season, category, customer, style, merchandiser, pattern tech presence (Done/Not Done), quantity, status, and optional linked completed entry.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -343,6 +343,21 @@
           "minLength": 1,
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "season": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "entryType": {
+          "type": "string",
+          "enum": ["Costing", "Ordering", "Lining", "Contrast"]
         },
         "customer": {
           "type": "string",
@@ -354,12 +369,24 @@
           "minLength": 1,
           "maxLength": 120
         },
+        "merchandiser": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "patternTechStatus": {
+          "type": "string",
+          "enum": ["Done", "Not Done"]
+        },
         "quantity": {
           "type": "number"
         },
         "status": {
           "type": "string",
           "enum": ["En cours", "Terminé"]
+        },
+        "linkedEntryId": {
+          "type": "string",
+          "maxLength": 128
         },
         "createdAt": {
           "type": "string",
@@ -372,8 +399,13 @@
       },
       "required": [
         "ownerId",
+        "date",
+        "season",
+        "entryType",
         "customer",
         "style",
+        "merchandiser",
+        "patternTechStatus",
         "quantity",
         "status",
         "createdAt",

@@ -68,7 +68,7 @@ import { EntryFormModal } from './components/EntryFormModal';
 import { EditableOrgField, OrgNodeModal } from './components/OrgNodeModal';
 import { TechListsModal } from './components/TechListsModal';
 import { LoginPage } from './components/LoginPage';
-import { PendingTasksPanel } from './components/PendingTasksPanel';
+import { PendingTaskPayload, PendingTasksPanel } from './components/PendingTasksPanel';
 
 const LOCAL_ENTRIES_KEY = 'cost_ord_preview_entries_v2';
 const LOCAL_ORG_KEY = 'cost_ord_preview_org_v3';
@@ -229,6 +229,7 @@ export default function App() {
 
   // Modals
   const [entryModalOpen, setEntryModalOpen] = useState(false);
+  const [entryZoomMode, setEntryZoomMode] = useState(false);
   const [editingEntry, setEditingEntry] = useState<CostOrdEntry | null>(null);
   const [prefillLineage, setPrefillLineage] = useState<Partial<OrgNode> | null>(null);
 
@@ -1549,35 +1550,149 @@ export default function App() {
     }
   };
 
-  const handleAddPendingTask = async (payload: {
-    customer: string;
-    style: string;
-    quantity: number;
-    status: PendingTaskStatus;
-  }) => {
+  const resolveLineageForCustomer = (customerName: string, merchHint?: string) => {
+    const normCust = normalizeText(customerName);
+    const normMerch = normalizeText(merchHint || '');
+    const exactMatches = orgNodes.filter((n) => normalizeText(n.customer) === normCust);
+    const picked =
+      (normMerch
+        ? exactMatches.find((n) => normalizeText(n.merchandiser) === normMerch)
+        : undefined) || exactMatches[0];
+    return {
+      salesManager: picked?.salesManager || '',
+      salesExecutive: picked?.salesExecutive || '',
+      merchandisingManager: picked?.merchandisingManager || '',
+      factory: picked?.factory || '',
+      merchandiser: (merchHint || picked?.merchandiser || '').trim(),
+    };
+  };
+
+  const promotePendingTaskToEntry = async (
+    task: Pick<
+      PendingTask,
+      | 'id'
+      | 'date'
+      | 'season'
+      | 'entryType'
+      | 'customer'
+      | 'style'
+      | 'merchandiser'
+      | 'patternTechStatus'
+      | 'quantity'
+      | 'linkedEntryId'
+    >
+  ): Promise<string> => {
+    const existingLinked = task.linkedEntryId
+      ? entries.find((e) => e.id === task.linkedEntryId)
+      : undefined;
+
+    if (existingLinked) {
+      setActiveTab('database');
+      setEditingEntry(existingLinked);
+      setPrefillLineage(null);
+      setEntryZoomMode(true);
+      setEntryModalOpen(true);
+      return existingLinked.id;
+    }
+
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const lineage = resolveLineageForCustomer(task.customer, task.merchandiser);
+    const noteParts: string[] = [];
+    if (task.patternTechStatus) noteParts.push(`Pattern Tech: ${task.patternTechStatus}`);
+    if (task.quantity) noteParts.push(`Qté: ${task.quantity}`);
+
+    const entryPayload: Omit<CostOrdEntry, 'id' | 'ownerId' | 'createdAt' | 'updatedAt'> = {
+      date: task.date && /^\d{4}-\d{2}-\d{2}$/.test(task.date) ? task.date : todayIso,
+      season: (task.season || 'SS27').trim().slice(0, 40),
+      customer: task.customer.trim().slice(0, 120),
+      style: task.style.trim().slice(0, 120),
+      color: '',
+      entryType: task.entryType || 'Costing',
+      status: 'Terminé',
+      cu: 0,
+      fabricType: '',
+      url: '',
+      salesManager: lineage.salesManager,
+      salesExecutive: lineage.salesExecutive,
+      merchandisingManager: lineage.merchandisingManager,
+      factory: lineage.factory,
+      merchandiser: lineage.merchandiser,
+      notes: noteParts.join(' · ').slice(0, 500),
+    };
+
+    const newEntryId = createSafeId('entry');
+    const now = Date.now();
+    const createdEntry: CostOrdEntry = {
+      id: newEntryId,
+      ownerId: canUseCloudDb && user ? user.uid : 'local-preview',
+      createdAt: now,
+      updatedAt: now,
+      ...entryPayload,
+    };
+
+    if (!canUseCloudDb || !user) {
+      setLocalEntries((prev) => [createdEntry, ...prev]);
+    } else {
+      try {
+        await setDoc(doc(db, 'costOrdEntries', newEntryId), {
+          ownerId: user.uid,
+          ...entryPayload,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, `costOrdEntries/${newEntryId}`);
+      }
+    }
+
+    setActiveTab('database');
+    setEditingEntry(createdEntry);
+    setPrefillLineage(null);
+    setEntryZoomMode(true);
+    setEntryModalOpen(true);
+    showToast('Tâche terminée ajoutée au suivi — complétez les détails.');
+    return newEntryId;
+  };
+
+  const handleAddPendingTask = async (payload: PendingTaskPayload) => {
+    const newId = createSafeId('task');
+    let linkedEntryId: string | undefined;
+
+    if (payload.status === 'Terminé') {
+      linkedEntryId = await promotePendingTaskToEntry({
+        id: newId,
+        ...payload,
+      });
+    }
+
     if (!canUseCloudDb || !user) {
       const now = Date.now();
       const newTask: PendingTask = {
-        id: createSafeId('task'),
+        id: newId,
         ownerId: 'local-preview',
         createdAt: now,
         updatedAt: now,
         ...payload,
+        ...(linkedEntryId ? { linkedEntryId } : {}),
       };
       setLocalPendingTasks((prev) => [newTask, ...prev]);
-      showToast('Tâche pending ajoutée.');
+      if (payload.status !== 'Terminé') {
+        showToast('Tâche pending ajoutée.');
+      }
       return;
     }
 
-    const newId = createSafeId('task');
     try {
       await setDoc(doc(db, 'pendingTasks', newId), {
         ownerId: user.uid,
         ...payload,
+        ...(linkedEntryId ? { linkedEntryId } : {}),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-      showToast('Tâche pending enregistrée.');
+      if (payload.status !== 'Terminé') {
+        showToast('Tâche pending enregistrée.');
+      }
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, `pendingTasks/${newId}`);
     }
@@ -1585,40 +1700,99 @@ export default function App() {
 
   const handleUpdatePendingTask = async (
     taskId: string,
-    payload: {
-      customer: string;
-      style: string;
-      quantity: number;
-      status: PendingTaskStatus;
-    }
+    payload: PendingTaskPayload
   ) => {
+    const existingTask = pendingTasks.find((t) => t.id === taskId);
+    let linkedEntryId = existingTask?.linkedEntryId;
+    const shouldPromoteAndZoom =
+      payload.status === 'Terminé' &&
+      (existingTask?.status !== 'Terminé' || !linkedEntryId || !entries.some((e) => e.id === linkedEntryId));
+
+    if (shouldPromoteAndZoom) {
+      linkedEntryId = await promotePendingTaskToEntry({
+        id: taskId,
+        ...payload,
+        linkedEntryId,
+      });
+    }
+
     if (!canUseCloudDb || !user) {
       setLocalPendingTasks((prev) =>
-        prev.map((t) => (t.id === taskId ? { ...t, ...payload } : t))
+        prev.map((t) =>
+          t.id === taskId
+            ? {
+                ...t,
+                ...payload,
+                ...(linkedEntryId ? { linkedEntryId } : {}),
+                updatedAt: Date.now(),
+              }
+            : t
+        )
       );
-      showToast('Tâche pending mise à jour.');
+      if (!shouldPromoteAndZoom) {
+        showToast('Tâche pending mise à jour.');
+      }
       return;
     }
 
     try {
       await updateDoc(doc(db, 'pendingTasks', taskId), {
         ...payload,
+        ...(linkedEntryId ? { linkedEntryId } : {}),
         updatedAt: serverTimestamp(),
       });
-      showToast('Tâche pending mise à jour.');
+      if (!shouldPromoteAndZoom) {
+        showToast('Tâche pending mise à jour.');
+      }
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `pendingTasks/${taskId}`);
     }
   };
 
   const handleTogglePendingTaskStatus = async (task: PendingTask) => {
+    const todayIso = new Date().toISOString().slice(0, 10);
     const nextStatus: PendingTaskStatus = task.status === 'Terminé' ? 'En cours' : 'Terminé';
     await handleUpdatePendingTask(task.id, {
+      date: task.date && /^\d{4}-\d{2}-\d{2}$/.test(task.date) ? task.date : todayIso,
+      season: task.season || 'SS27',
+      entryType: task.entryType || 'Costing',
       customer: task.customer,
       style: task.style,
-      quantity: task.quantity,
+      merchandiser: task.merchandiser || '',
+      patternTechStatus: task.patternTechStatus || 'Not Done',
+      quantity: Number(task.quantity) || 0,
       status: nextStatus,
     });
+  };
+
+  const handleOpenPendingLinkedEntry = async (task: PendingTask) => {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const linkedId = await promotePendingTaskToEntry(task);
+    if (linkedId && linkedId !== task.linkedEntryId) {
+      if (!canUseCloudDb || !user) {
+        setLocalPendingTasks((prev) =>
+          prev.map((t) => (t.id === task.id ? { ...t, linkedEntryId: linkedId } : t))
+        );
+      } else {
+        try {
+          await updateDoc(doc(db, 'pendingTasks', task.id), {
+            date: task.date && /^\d{4}-\d{2}-\d{2}$/.test(task.date) ? task.date : todayIso,
+            season: task.season || 'SS27',
+            entryType: task.entryType || 'Costing',
+            customer: task.customer,
+            style: task.style,
+            merchandiser: task.merchandiser || '',
+            patternTechStatus: task.patternTechStatus || 'Not Done',
+            quantity: Number(task.quantity) || 0,
+            status: task.status,
+            linkedEntryId: linkedId,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.UPDATE, `pendingTasks/${task.id}`);
+        }
+      }
+    }
   };
 
   const handleDeletePendingTask = async (task: PendingTask) => {
@@ -1817,12 +1991,14 @@ export default function App() {
   };
 
   const openNewEntryModal = (lineage?: OrgNode) => {
+    setEntryZoomMode(false);
     setEditingEntry(null);
     setPrefillLineage(lineage || null);
     setEntryModalOpen(true);
   };
 
   const openEditEntryModal = (entry: CostOrdEntry) => {
+    setEntryZoomMode(false);
     setEditingEntry(entry);
     setPrefillLineage(null);
     setEntryModalOpen(true);
@@ -2207,10 +2383,18 @@ export default function App() {
             customerSuggestions={Array.from(
               new Set(orgNodes.map((n) => n.customer).filter(Boolean))
             ).sort((a, b) => a.localeCompare(b, 'fr'))}
+            seasonSuggestions={Array.from(
+              new Set(['S27', 'SS27', 'AW27', 'SS28', 'AW28', ...entries.map((e) => e.season)].filter(Boolean))
+            ).sort((a, b) => a.localeCompare(b, 'fr'))}
+            merchSuggestions={Array.from(
+              new Set(orgNodes.map((n) => n.merchandiser).filter(Boolean))
+            ).sort((a, b) => a.localeCompare(b, 'fr'))}
+            orgNodes={orgNodes}
             onAddTask={handleAddPendingTask}
             onUpdateTask={handleUpdatePendingTask}
             onToggleStatus={handleTogglePendingTaskStatus}
             onDeleteTask={handleDeletePendingTask}
+            onOpenLinkedEntry={handleOpenPendingLinkedEntry}
           />
         </main>
       </div>
@@ -2218,7 +2402,10 @@ export default function App() {
       {/* Modals */}
       <EntryFormModal
         isOpen={entryModalOpen}
-        onClose={() => setEntryModalOpen(false)}
+        onClose={() => {
+          setEntryModalOpen(false);
+          setEntryZoomMode(false);
+        }}
         onSave={handleSaveEntry}
         onQuickAddCustomer={handleQuickAddCustomer}
         onQuickUpdateCustomer={handleQuickUpdateCustomer}
@@ -2236,6 +2423,7 @@ export default function App() {
         techRelations={techRelations}
         entries={entries}
         isAdmin={isAdmin}
+        zoomed={entryZoomMode}
       />
 
       <OrgNodeModal

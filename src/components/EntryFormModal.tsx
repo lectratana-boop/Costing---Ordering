@@ -57,6 +57,8 @@ interface EntryFormModalProps {
   techRelations?: TechRelation[];
   entries?: CostOrdEntry[];
   isAdmin: boolean;
+  zoomed?: boolean;
+  zoomSubtitle?: string;
 }
 
 const DEFAULT_SEASONS = ['S27', 'SS27', 'AW27', 'SS28', 'AW28'];
@@ -118,6 +120,8 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
   techRelations = [],
   entries = [],
   isAdmin,
+  zoomed = false,
+  zoomSubtitle,
 }) => {
   const todayIso = new Date().toISOString().slice(0, 10);
 
@@ -742,20 +746,51 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
     }
   };
 
+  const lblCls = zoomed
+    ? 'block text-xs font-semibold text-slate-800 mb-1 leading-tight'
+    : 'block text-[10px] font-medium text-slate-700 mb-0.5 leading-tight';
+  const inpCls = zoomed
+    ? 'h-9 px-3 py-1.5 text-sm rounded-lg'
+    : 'h-[24px] px-2 py-0.5 text-[11px] rounded';
+  const segWrapCls = zoomed ? 'h-9 rounded-lg' : 'h-[24px] rounded';
+  const segBtnCls = zoomed ? 'text-xs' : 'text-[10px]';
+  const custBtnSize = zoomed ? 'h-9 w-9 rounded-lg' : 'h-[24px] w-[24px] rounded';
+  const custIconSize = zoomed ? 'w-4 h-4' : 'w-3 h-3';
+  const gridGap = zoomed ? 'gap-3' : 'gap-2';
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[3px] p-2 overflow-y-auto">
+    <div
+      className={`fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 overflow-y-auto ${
+        zoomed ? 'bg-slate-900/65 backdrop-blur-sm' : 'bg-slate-900/50 backdrop-blur-[3px]'
+      }`}
+    >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="entry-modal-title"
-        className="bg-white border border-slate-200/90 rounded-2xl w-full max-w-2xl overflow-hidden my-3 surface-3d"
+        className={`bg-white border border-slate-200/90 rounded-2xl w-full overflow-hidden my-3 surface-3d transition-all ${
+          zoomed ? 'max-w-5xl ring-4 ring-blue-400/35' : 'max-w-2xl'
+        }`}
       >
-        <div className="flex items-center justify-between px-4 py-2.5 border-b border-blue-900/60 table-head-3d">
+        <div
+          className={`flex items-center justify-between border-b border-blue-900/60 table-head-3d ${
+            zoomed ? 'px-6 py-3.5' : 'px-4 py-2.5'
+          }`}
+        >
           <div className="min-w-0">
-            <h2 id="entry-modal-title" className="text-sm font-semibold text-white leading-tight">
-              {initialEntry ? 'Modifier la fiche Cost - Ord' : 'Nouvelle entrée Cost - Ord'}
+            <h2
+              id="entry-modal-title"
+              className={`font-semibold text-white leading-tight ${
+                zoomed ? 'text-lg font-bold' : 'text-sm'
+              }`}
+            >
+              {zoomed
+                ? `Compléter la fiche effectuée · ${customer || ''} ${style ? `(${style})` : ''}`
+                : initialEntry
+                ? 'Modifier la fiche Cost - Ord'
+                : 'Nouvelle entrée Cost - Ord'}
             </h2>
-            <p className="text-[10px] text-blue-100/85 truncate">
+            <p className={`text-blue-100/85 truncate ${zoomed ? 'text-xs mt-0.5' : 'text-[10px]'}`}>
               Costing, Ordering, Lining ou Contrast — ajout, modification et suppression directe sur chaque liste.
             </p>
           </div>
@@ -763,13 +798,28 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Fermer"
-            className="p-1 text-blue-100 hover:text-white hover:bg-white/15 rounded-lg transition-colors cursor-pointer shrink-0"
+            className="p-1.5 text-blue-100 hover:text-white hover:bg-white/15 rounded-lg transition-colors cursor-pointer shrink-0"
           >
-            <X className="w-4 h-4" />
+            <X className={zoomed ? 'w-5 h-5' : 'w-4 h-4'} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-3 space-y-2 max-h-[86vh] overflow-y-auto">
+        <form
+          onSubmit={handleSubmit}
+          className={`${
+            zoomed ? 'p-5 space-y-3.5 max-h-[88vh]' : 'p-3 space-y-2 max-h-[86vh]'
+          } overflow-y-auto`}
+        >
+          {zoomed && (
+            <div className="px-3.5 py-2.5 bg-gradient-to-r from-emerald-50 via-sky-50 to-blue-50 border border-emerald-300/90 rounded-xl text-xs font-semibold text-emerald-950 flex items-center gap-2 shadow-xs">
+              <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>
+                {zoomSubtitle ||
+                  'Tâche terminée ajoutée au suivi des travaux effectués — Complétez le CU, le Type Fabric, le Lien URL et les informations restantes.'}
+              </span>
+            </div>
+          )}
+
           {errorMsg && (
             <div className="p-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded">
               {errorMsg}
@@ -782,9 +832,9 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+          <div className={`grid grid-cols-1 sm:grid-cols-12 ${gridGap}`}>
             <div className="sm:col-span-3">
-              <label className="block text-[10px] font-medium text-slate-700 mb-0.5 leading-tight">
+              <label className={lblCls}>
                 Date <span className="text-red-600">*</span>
               </label>
               <input
@@ -793,12 +843,13 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                 disabled={isLocked}
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full h-[24px] px-1.5 py-0 text-[11px] border border-slate-300 rounded bg-white text-slate-900 focus:outline-none focus:border-indigo-700 font-mono-tabular"
+                className={`w-full border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-indigo-700 font-mono-tabular ${inpCls}`}
               />
             </div>
 
             <CrudComboField
-              compact
+              compact={!zoomed}
+              zoomed={zoomed}
               className="sm:col-span-4"
               label="Saison"
               required
@@ -817,10 +868,10 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
             />
 
             <div className="sm:col-span-5">
-              <label className="block text-[10px] font-medium text-slate-700 mb-0.5 leading-tight">
+              <label className={lblCls}>
                 Catégorie <span className="text-red-600">*</span>
               </label>
-              <div className="grid grid-cols-4 gap-0.5 p-0.5 bg-slate-100 rounded h-[24px]">
+              <div className={`grid grid-cols-4 gap-0.5 p-0.5 bg-slate-100 ${segWrapCls}`}>
                 {(['Costing', 'Ordering', 'Lining', 'Contrast'] as EntryType[]).map((type) => {
                   const activeStyle =
                     type === 'Costing'
@@ -836,7 +887,7 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                       type="button"
                       disabled={isLocked}
                       onClick={() => setEntryType(type)}
-                      className={`text-[10px] font-bold rounded transition-colors cursor-pointer whitespace-nowrap px-0.5 leading-none ${
+                      className={`${segBtnCls} font-bold rounded transition-colors cursor-pointer whitespace-nowrap px-0.5 leading-none ${
                         entryType === type
                           ? activeStyle
                           : 'text-slate-600 hover:text-slate-900 border border-transparent'
@@ -850,12 +901,12 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className={`grid grid-cols-1 sm:grid-cols-2 ${gridGap}`}>
             <div>
-              <label className="block text-[10px] font-medium text-slate-700 mb-0.5 leading-tight">
+              <label className={lblCls}>
                 Customer <span className="text-red-600">*</span>
               </label>
-              <div className="flex items-center gap-0.5">
+              <div className={`flex items-center ${zoomed ? 'gap-1.5' : 'gap-0.5'}`}>
                 <input
                   type="text"
                   required
@@ -865,7 +916,7 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                   placeholder="Sélectionner ou saisir un client..."
                   value={customer}
                   onChange={(e) => handleCustomerChange(e.target.value)}
-                  className="w-full min-w-0 h-[24px] px-2 py-0.5 text-[11px] border border-slate-300 rounded bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                  className={`w-full min-w-0 border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-indigo-700 ${inpCls}`}
                 />
                 <button
                   type="button"
@@ -873,13 +924,13 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                   onClick={handleToggleAddCustomer}
                   title="Ajouter un nouveau customer"
                   aria-label="Ajouter un nouveau customer"
-                  className={`h-[24px] w-[24px] shrink-0 inline-flex items-center justify-center rounded border transition-colors cursor-pointer disabled:opacity-40 ${
+                  className={`${custBtnSize} shrink-0 inline-flex items-center justify-center border transition-colors cursor-pointer disabled:opacity-40 ${
                     customerPanelMode === 'add'
                       ? 'bg-indigo-700 text-white border-indigo-800'
                       : 'bg-indigo-50 text-indigo-700 border-indigo-300 hover:bg-indigo-100'
                   }`}
                 >
-                  <Plus className="w-3 h-3" />
+                  <Plus className={custIconSize} />
                 </button>
                 <button
                   type="button"
@@ -891,13 +942,13 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                       : 'Modifier un customer existant de la liste'
                   }
                   aria-label="Modifier le customer"
-                  className={`h-[24px] w-[24px] shrink-0 inline-flex items-center justify-center rounded border transition-colors cursor-pointer disabled:opacity-40 ${
+                  className={`${custBtnSize} shrink-0 inline-flex items-center justify-center border transition-colors cursor-pointer disabled:opacity-40 ${
                     customerPanelMode === 'edit'
                       ? 'bg-amber-600 text-white border-amber-700'
                       : 'bg-amber-50 text-amber-700 border-amber-300 hover:bg-amber-100'
                   }`}
                 >
-                  <Edit2 className="w-3 h-3" />
+                  <Edit2 className={custIconSize} />
                 </button>
                 <button
                   type="button"
@@ -909,9 +960,9 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                       : 'Effacer le customer saisi'
                   }
                   aria-label="Supprimer le customer"
-                  className="h-[24px] w-[24px] shrink-0 inline-flex items-center justify-center rounded border border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 disabled:opacity-40 transition-colors cursor-pointer"
+                  className={`${custBtnSize} shrink-0 inline-flex items-center justify-center border border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 disabled:opacity-40 transition-colors cursor-pointer`}
                 >
-                  <Trash2 className="w-3 h-3" />
+                  <Trash2 className={custIconSize} />
                 </button>
               </div>
               <datalist id="customer-suggestions">
@@ -922,10 +973,10 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-[10px] font-medium text-slate-700 mb-0.5 leading-tight">
+              <label className={lblCls}>
                 Statut journalier
               </label>
-              <div className="grid grid-cols-3 gap-0.5 p-0.5 bg-slate-100 rounded-lg h-[24px] border border-slate-200">
+              <div className={`grid grid-cols-3 gap-0.5 p-0.5 bg-slate-100 border border-slate-200 ${segWrapCls}`}>
                 {(['En cours', 'Terminé', 'Validé'] as EntryStatus[]).map((st) => {
                   const activeCls =
                     st === 'En cours'
@@ -939,7 +990,7 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                       type="button"
                       disabled={isLocked}
                       onClick={() => setStatus(st)}
-                      className={`text-[10px] font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap leading-none ${
+                      className={`${segBtnCls} font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap leading-none ${
                         status === st
                           ? activeCls
                           : 'text-slate-600 hover:text-slate-900 border border-transparent'
@@ -1277,9 +1328,9 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+          <div className={`grid grid-cols-1 sm:grid-cols-12 ${gridGap}`}>
             <div className="sm:col-span-5">
-              <label className="block text-[10px] font-medium text-slate-700 mb-0.5 leading-tight">
+              <label className={lblCls}>
                 Style <span className="text-red-600">*</span>
               </label>
               <input
@@ -1290,28 +1341,34 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                 placeholder="ex: KWAY 244, Arneta Shirt"
                 value={style}
                 onChange={(e) => setStyle(e.target.value)}
-                className="w-full h-[24px] px-2 py-0.5 text-[11px] border border-slate-300 rounded bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                className={`w-full border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-indigo-700 ${inpCls}`}
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-[10px] font-medium text-slate-700 mb-0.5 leading-tight">
+              <label className={lblCls}>
                 CU (Conso.)
               </label>
               <input
                 type="number"
                 step="0.01"
                 min="0"
+                autoFocus={zoomed}
                 disabled={isLocked}
                 placeholder="1.70"
                 value={cu}
                 onChange={(e) => setCu(e.target.value)}
-                className="w-full h-[24px] px-2 py-0.5 text-[11px] border border-slate-300 rounded bg-white text-slate-900 font-mono-tabular focus:outline-none focus:border-indigo-700"
+                className={`w-full border font-mono-tabular focus:outline-none focus:border-indigo-700 text-slate-900 ${inpCls} ${
+                  zoomed && (!cu.trim() || Number(cu) === 0)
+                    ? 'border-amber-400 ring-2 ring-amber-200/70 bg-amber-50/40'
+                    : 'border-slate-300 bg-white'
+                }`}
               />
             </div>
 
             <CrudComboField
-              compact
+              compact={!zoomed}
+              zoomed={zoomed}
               className="sm:col-span-5"
               label="Type Fabric"
               disabled={isLocked}
@@ -1321,6 +1378,11 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
               datalistId="entry-fabric-suggestions"
               maxLength={FIELD_LIMITS.fabricType}
               placeholder="ex: Check 2.4 cm, plain PD"
+              inputClassName={
+                zoomed && !fabricType.trim()
+                  ? 'border-amber-400 ring-2 ring-amber-200/70 bg-amber-50/40'
+                  : ''
+              }
               onAddItem={async (name) => updateCustomList('fabrics', 'add', name)}
               onEditItem={async (oldName, newName) =>
                 updateCustomList('fabrics', 'edit', newName, oldName)
@@ -1329,13 +1391,17 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className={`grid grid-cols-1 sm:grid-cols-2 ${gridGap}`}>
             <div>
-              <label className="block text-[10px] font-medium text-slate-700 mb-0.5 leading-tight">
+              <label className={lblCls}>
                 Lien URL (capture / dossier technique)
               </label>
               <div className="relative">
-                <Link2 className="w-3 h-3 text-slate-400 absolute left-2 top-1/2 -translate-y-1/2" />
+                <Link2
+                  className={`${
+                    zoomed ? 'w-4 h-4 left-3' : 'w-3 h-3 left-2'
+                  } text-slate-400 absolute top-1/2 -translate-y-1/2`}
+                />
                 <input
                   type="url"
                   disabled={isLocked}
@@ -1343,13 +1409,19 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                   placeholder="https://prnt.sc/..."
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
-                  className="w-full h-[24px] pl-6 pr-2 py-0.5 text-[11px] border border-slate-300 rounded bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                  className={`w-full border text-slate-900 focus:outline-none focus:border-indigo-700 ${
+                    zoomed ? 'h-9 pl-9 pr-3 py-1.5 text-sm rounded-lg' : 'h-[24px] pl-6 pr-2 py-0.5 text-[11px] rounded'
+                  } ${
+                    zoomed && !url.trim()
+                      ? 'border-amber-400 ring-2 ring-amber-200/70 bg-amber-50/40'
+                      : 'border-slate-300 bg-white'
+                  }`}
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[10px] font-medium text-slate-700 mb-0.5 leading-tight">
+              <label className={lblCls}>
                 Remarque / Note interne
               </label>
               <input
@@ -1359,20 +1431,21 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
                 placeholder="Précision optionnelle..."
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                className="w-full h-[24px] px-2 py-0.5 text-[11px] border border-slate-300 rounded bg-white text-slate-900 focus:outline-none focus:border-indigo-700"
+                className={`w-full border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-indigo-700 ${inpCls}`}
               />
             </div>
           </div>
 
-          <div className="pt-2 border-t border-slate-200 space-y-1.5">
+          <div className={`border-t border-slate-200 ${zoomed ? 'pt-3 space-y-2.5' : 'pt-2 space-y-1.5'}`}>
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold text-slate-800">
+              <span className={`${zoomed ? 'text-xs' : 'text-[11px]'} font-semibold text-slate-800`}>
                 Rattachement Généalogique & Tech (auto-enregistré)
               </span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            <div className={`grid grid-cols-1 sm:grid-cols-2 ${zoomed ? 'gap-2.5' : 'gap-1.5'}`}>
               <CrudComboField
-                compact
+                compact={!zoomed}
+                zoomed={zoomed}
                 label="Sales Executive"
                 disabled={isLocked}
                 value={salesExecutive}
@@ -1386,7 +1459,8 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
               />
 
               <CrudComboField
-                compact
+                compact={!zoomed}
+                zoomed={zoomed}
                 label="Merchandising Manager"
                 disabled={isLocked}
                 value={merchandisingManager}
@@ -1402,7 +1476,8 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
               />
 
               <CrudComboField
-                compact
+                compact={!zoomed}
+                zoomed={zoomed}
                 label="Factorie"
                 disabled={isLocked}
                 value={factory}
@@ -1418,7 +1493,8 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
               />
 
               <CrudComboField
-                compact
+                compact={!zoomed}
+                zoomed={zoomed}
                 label="Merchandiser"
                 disabled={isLocked}
                 value={merchandiser}
@@ -1432,7 +1508,8 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
               />
 
               <CrudComboField
-                compact
+                compact={!zoomed}
+                zoomed={zoomed}
                 label="Garment Tech"
                 disabled={isLocked}
                 value={lineageGarmentTech}
@@ -1463,7 +1540,8 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
               />
 
               <CrudComboField
-                compact
+                compact={!zoomed}
+                zoomed={zoomed}
                 label="Pattern Tech"
                 disabled={isLocked}
                 value={lineagePatternTech}
@@ -1494,7 +1572,8 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
               />
 
               <CrudComboField
-                compact
+                compact={!zoomed}
+                zoomed={zoomed}
                 className="sm:col-span-2"
                 label="Sales Manager (opt.)"
                 disabled={isLocked}
@@ -1510,11 +1589,13 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2.5 border-t border-slate-200">
+          <div className={`flex items-center justify-end gap-2 border-t border-slate-200 ${zoomed ? 'pt-3.5' : 'pt-2.5'}`}>
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 btn-3d-light transition-colors cursor-pointer"
+              className={`font-medium text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 btn-3d-light transition-colors cursor-pointer ${
+                zoomed ? 'px-4 py-2 text-sm' : 'px-3.5 py-1.5 text-xs'
+              }`}
             >
               Annuler
             </button>
@@ -1522,7 +1603,9 @@ export const EntryFormModal: React.FC<EntryFormModalProps> = ({
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-4 py-1.5 text-xs font-semibold rounded-xl btn-3d-electric disabled:opacity-50 cursor-pointer"
+                className={`font-semibold rounded-xl btn-3d-electric disabled:opacity-50 cursor-pointer ${
+                  zoomed ? 'px-5 py-2 text-sm' : 'px-4 py-1.5 text-xs'
+                }`}
               >
                 {submitting
                   ? 'Enregistrement...'

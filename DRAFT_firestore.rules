@@ -156,16 +156,25 @@ service cloud.firestore {
     // Validation Blueprint: PendingTask
     function isValidPendingTask(data) {
       return data.keys().hasAll([
-          'ownerId', 'customer', 'style', 'quantity', 'status', 'createdAt', 'updatedAt'
+          'ownerId', 'date', 'season', 'entryType', 'customer', 'style',
+          'merchandiser', 'patternTechStatus', 'quantity', 'status', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId', 'customer', 'style', 'quantity', 'status', 'createdAt', 'updatedAt'
+          'ownerId', 'date', 'season', 'entryType', 'customer', 'style',
+          'merchandiser', 'patternTechStatus', 'quantity', 'status', 'linkedEntryId',
+          'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
+        && data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.season is string && data.season.size() >= 1 && data.season.size() <= 40
+        && data.entryType in ['Costing', 'Ordering', 'Lining', 'Contrast']
         && data.customer is string && data.customer.size() >= 1 && data.customer.size() <= 120
         && data.style is string && data.style.size() >= 1 && data.style.size() <= 120
+        && data.merchandiser is string && data.merchandiser.size() <= 120
+        && data.patternTechStatus in ['Done', 'Not Done']
         && (data.quantity is number) && data.quantity >= 0 && data.quantity <= 1000000
         && data.status in ['En cours', 'Terminé']
+        && (!('linkedEntryId' in data) || (data.linkedEntryId is string && data.linkedEntryId.size() <= 128))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -392,7 +401,9 @@ service cloud.firestore {
         && (
           isAdminEmail() ||
           incoming().diff(existing()).affectedKeys().hasOnly([
-            'customer', 'style', 'quantity', 'status', 'updatedAt'
+            'date', 'season', 'entryType', 'customer', 'style',
+            'merchandiser', 'patternTechStatus', 'quantity', 'status',
+            'linkedEntryId', 'updatedAt'
           ])
         );
 
