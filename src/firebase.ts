@@ -4,6 +4,7 @@ import {
   getAuth,
   GoogleAuthProvider,
   sendEmailVerification,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
@@ -20,6 +21,7 @@ const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export const ADMIN_EMAIL = 'lectratana@gmail.com';
 
@@ -106,6 +108,47 @@ export async function registerWithEmail(email: string, password: string): Promis
     // ignore email verification delivery failure
   }
   return result.user;
+}
+
+export async function sendPasswordReset(email: string): Promise<void> {
+  await sendPasswordResetEmail(auth, email.trim());
+}
+
+export function mapFirebaseAuthErrorMessage(err: unknown): string {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code)
+      : '';
+
+  switch (code) {
+    case 'auth/operation-not-allowed':
+      return 'Ce mode de connexion n’est pas encore activé dans Firebase Console (Authentication → Sign-in method).';
+    case 'auth/unauthorized-domain': {
+      const host = typeof window !== 'undefined' ? window.location.hostname : '';
+      return `Domaine non autorisé par Firebase (« ${host} »). Ajoutez ce domaine dans Firebase Console → Authentication → Settings → Authorized domains, ou connectez-vous par E-mail/Mot de passe.`;
+    }
+    case 'auth/popup-blocked':
+      return 'La fenêtre Google a été bloquée par le navigateur. Autorisez les pop-ups pour ce site ou ouvrez l’application dans un nouvel onglet, puis réessayez.';
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return 'La fenêtre de connexion Google a été fermée avant la fin.';
+    case 'auth/account-exists-with-different-credential':
+      return 'Un compte existe déjà avec cet e-mail via mot de passe. Connectez-vous avec votre adresse e-mail et votre mot de passe ci-dessus.';
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'E-mail ou mot de passe incorrect.';
+    case 'auth/email-already-in-use':
+      return 'Un compte existe déjà avec cette adresse e-mail.';
+    case 'auth/weak-password':
+      return 'Le mot de passe doit contenir au moins 6 caractères.';
+    case 'auth/invalid-email':
+      return 'Adresse e-mail invalide.';
+    case 'auth/too-many-requests':
+      return 'Trop de tentatives. Patientez quelques instants avant de réessayer.';
+    default:
+      return err instanceof Error ? err.message : 'Échec de l’authentification Firebase.';
+  }
 }
 
 export async function signOutUser(): Promise<void> {

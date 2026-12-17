@@ -16,14 +16,17 @@ import {
 import {
   BarChart3,
   Cloud,
+  Download,
   GitBranch,
   LogIn,
   LogOut,
   Menu,
   Palette,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Table2,
+  Upload,
   X,
 } from 'lucide-react';
 import {
@@ -31,6 +34,7 @@ import {
   auth,
   db,
   handleFirestoreError,
+  mapFirebaseAuthErrorMessage,
   OperationType,
   signInWithGoogle,
   signOutUser,
@@ -40,6 +44,8 @@ import {
   CostOrdEntry,
   DesignTheme,
   EntryStatus,
+  EntryType,
+  FIELD_LIMITS,
   OrgNode,
   PendingTask,
   PendingTaskStatus,
@@ -138,8 +144,10 @@ export default function App() {
   const [checkingSession, setCheckingSession] = useState<boolean>(true);
   const [logoImgError, setLogoImgError] = useState(false);
   const [loadingData, setLoadingData] = useState(false);
+  const [syncingLocalToCloud, setSyncingLocalToCloud] = useState(false);
   const [authError, setAuthError] = useState('');
   const [toastMsg, setToastMsg] = useState('');
+  const backupFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [localEntries, setLocalEntries] = useState<CostOrdEntry[]>(() =>
     loadLocal(LOCAL_ENTRIES_KEY, () => buildSeedCostOrdEntries('local-preview'))
@@ -922,9 +930,239 @@ export default function App() {
     try {
       await signInWithGoogle();
     } catch (err) {
-      setAuthError(
-        err instanceof Error ? err.message : 'Impossible de se connecter avec Google.'
+      setAuthError(mapFirebaseAuthErrorMessage(err));
+    }
+  };
+
+  const unsyncedLocalData = useMemo(() => {
+    if (!canUseCloudDb || !user) {
+      return {
+        entries: [] as CostOrdEntry[],
+        pendingTasks: [] as PendingTask[],
+        orgNodes: [] as OrgNode[],
+        totalCount: 0,
+      };
+    }
+    const cloudEntryIds = new Set(cloudEntries.map((e) => e.id));
+    const entrySig = (e: Pick<CostOrdEntry, 'date' | 'customer' | 'style' | 'entryType'>) =>
+      `${e.date}|${normalizeText(e.customer)}|${normalizeText(e.style)}|${e.entryType}`;
+    const cloudEntrySigs = new Set(cloudEntries.map(entrySig));
+
+    const unsyncedEntries = localEntries.filter(
+      (e) =>
+        !e.id.startsWith('entry-seed-') &&
+        !cloudEntryIds.has(e.id) &&
+        !cloudEntrySigs.has(entrySig(e))
+    );
+
+    const cloudPendingIds = new Set(cloudPendingTasks.map((t) => t.id));
+    const pendingSig = (t: Pick<PendingTask, 'customer' | 'style' | 'quantity'>) =>
+      `${normalizeText(t.customer)}|${normalizeText(t.style)}|${Number(t.quantity) || 0}`;
+    const cloudPendingSigs = new Set(cloudPendingTasks.map(pendingSig));
+    const unsyncedPending = localPendingTasks.filter(
+      (t) => !cloudPendingIds.has(t.id) && !cloudPendingSigs.has(pendingSig(t))
+    );
+
+    const cloudOrgIds = new Set(cloudOrgNodes.map((n) => n.id));
+    const orgSig = (n: Pick<OrgNode, 'customer' | 'factory' | 'merchandiser'>) =>
+      `${normalizeText(n.customer)}|${normalizeText(n.factory)}|${normalizeText(n.merchandiser)}`;
+    const cloudOrgSigs = new Set(cloudOrgNodes.map(orgSig));
+    const unsyncedOrgNodes = localOrgNodes.filter(
+      (n) =>
+        !n.id.startsWith('org-seed-') &&
+        !cloudOrgIds.has(n.id) &&
+        !cloudOrgSigs.has(orgSig(n))
+    );
+
+    return {
+      entries: unsyncedEntries,
+      pendingTasks: unsyncedPending,
+      orgNodes: unsyncedOrgNodes,
+      totalCount: unsyncedEntries.length + unsyncedPending.length + unsyncedOrgNodes.length,
+    };
+  }, [canUseCloudDb, user, cloudEntries, cloudPendingTasks, cloudOrgNodes, localEntries, localPendingTasks, localOrgNodes]);
+
+  const handleSyncLocalToCloud = async () => {
+    if (!canUseCloudDb || !user || unsyncedLocalData.totalCount === 0) return;
+    setSyncingLocalToCloud(true);
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const validTypes = new Set<EntryType>(['Costing', 'Ordering', 'Lining', 'Contrast']);
+    const validStatuses = new Set<EntryStatus>(['En cours', 'Terminé', 'Validé']);
+
+    try {
+      const ops: (() => { ref: ReturnType<typeof doc>; data: Record<string, unknown> })[] = [];
+
+      unsyncedLocalData.orgNodes.forEach((n) => {
+        const docId = createSafeId('org');
+        ops.push(() => ({
+          ref: doc(db, 'orgNodes', docId),
+          data: {
+            ownerId: user.uid,
+            salesManager: (n.salesManager || '').slice(0, FIELD_LIMITS.salesManager),
+            salesExecutive: (n.salesExecutive || 'À définir').slice(0, FIELD_LIMITS.salesExecutive),
+            merchandisingManager: (n.merchandisingManager || 'À définir').slice(
+              0,
+              FIELD_LIMITS.merchandisingManager
+            ),
+            factory: (n.factory || 'TANA').slice(0, FIELD_LIMITS.factory),
+            merchandiser: (n.merchandiser || 'À définir').slice(0, FIELD_LIMITS.merchandiser),
+            customer: (n.customer || 'Client').slice(0, FIELD_LIMITS.customer),
+            customerMens: (n.customerMens || '').slice(0, FIELD_LIMITS.customerMens),
+            customerLadies: (n.customerLadies || '').slice(0, FIELD_LIMITS.customerLadies),
+            garmentTech: (n.garmentTech || '').slice(0, FIELD_LIMITS.garmentTech),
+            patternTech: (n.patternTech || '').slice(0, FIELD_LIMITS.patternTech),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          },
+        }));
+      });
+
+      unsyncedLocalData.entries.forEach((e) => {
+        const docId = createSafeId('entry');
+        const safeDate = e.date && /^\d{4}-\d{2}-\d{2}$/.test(e.date) ? e.date : todayIso;
+        const safeCu = Number(e.cu);
+        ops.push(() => ({
+          ref: doc(db, 'costOrdEntries', docId),
+          data: {
+            ownerId: user.uid,
+            date: safeDate,
+            season: (e.season || 'SS27').slice(0, FIELD_LIMITS.season),
+            customer: (e.customer || 'Client').slice(0, FIELD_LIMITS.customer),
+            style: (e.style || 'Style').slice(0, FIELD_LIMITS.style),
+            color: (e.color || '').slice(0, FIELD_LIMITS.color),
+            entryType: validTypes.has(e.entryType) ? e.entryType : 'Costing',
+            status: validStatuses.has(e.status) ? e.status : 'En cours',
+            cu: !Number.isNaN(safeCu) && safeCu >= 0 && safeCu <= 1000000 ? safeCu : 0,
+            fabricType: (e.fabricType || '').slice(0, FIELD_LIMITS.fabricType),
+            url: (e.url || '').slice(0, FIELD_LIMITS.url),
+            salesManager: (e.salesManager || '').slice(0, FIELD_LIMITS.salesManager),
+            salesExecutive: (e.salesExecutive || '').slice(0, FIELD_LIMITS.salesExecutive),
+            merchandisingManager: (e.merchandisingManager || '').slice(
+              0,
+              FIELD_LIMITS.merchandisingManager
+            ),
+            factory: (e.factory || '').slice(0, FIELD_LIMITS.factory),
+            merchandiser: (e.merchandiser || '').slice(0, FIELD_LIMITS.merchandiser),
+            notes: (e.notes || '').slice(0, FIELD_LIMITS.notes),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          },
+        }));
+      });
+
+      unsyncedLocalData.pendingTasks.forEach((t) => {
+        const docId = createSafeId('task');
+        const safeDate = t.date && /^\d{4}-\d{2}-\d{2}$/.test(t.date) ? t.date : todayIso;
+        const safeQty = Number(t.quantity);
+        ops.push(() => ({
+          ref: doc(db, 'pendingTasks', docId),
+          data: {
+            ownerId: user.uid,
+            date: safeDate,
+            season: (t.season || 'SS27').slice(0, FIELD_LIMITS.season),
+            entryType: t.entryType && validTypes.has(t.entryType) ? t.entryType : 'Costing',
+            customer: (t.customer || 'Client').slice(0, FIELD_LIMITS.customer),
+            style: (t.style || 'Style').slice(0, FIELD_LIMITS.style),
+            merchandiser: (t.merchandiser || '').slice(0, FIELD_LIMITS.merchandiser),
+            patternTechStatus: t.patternTechStatus === 'Done' ? 'Done' : 'Not Done',
+            quantity: !Number.isNaN(safeQty) && safeQty >= 0 && safeQty <= 1000000 ? safeQty : 0,
+            status: t.status === 'Terminé' ? 'Terminé' : 'En cours',
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          },
+        }));
+      });
+
+      for (let i = 0; i < ops.length; i += 350) {
+        const chunk = ops.slice(i, i + 350);
+        const batch = writeBatch(db);
+        chunk.forEach((buildOp) => {
+          const { ref, data } = buildOp();
+          batch.set(ref, data);
+        });
+        await batch.commit();
+      }
+
+      showToast(
+        `${unsyncedLocalData.entries.length} fiche(s) et ${unsyncedLocalData.pendingTasks.length} tâche(s) restaurées dans Firestore !`
       );
+    } catch (err) {
+      console.error('Sync local to cloud error:', err);
+      setAuthError(
+        err instanceof Error
+          ? `Erreur lors de la restauration vers Firestore : ${err.message}`
+          : 'Erreur lors de la restauration vers Firestore.'
+      );
+    } finally {
+      setSyncingLocalToCloud(false);
+    }
+  };
+
+  const handleExportFullBackup = () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      entries,
+      pendingTasks,
+      orgNodes,
+      techMembers,
+      techRelations,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json;charset=utf-8;',
+    });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `cost-ord-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+    showToast('Sauvegarde JSON téléchargée.');
+  };
+
+  const handleImportBackupFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as {
+        entries?: CostOrdEntry[];
+        pendingTasks?: PendingTask[];
+        orgNodes?: OrgNode[];
+      };
+      const importedEntries = Array.isArray(parsed.entries) ? parsed.entries : [];
+      const importedPending = Array.isArray(parsed.pendingTasks) ? parsed.pendingTasks : [];
+      const importedOrg = Array.isArray(parsed.orgNodes) ? parsed.orgNodes : [];
+      if (importedEntries.length === 0 && importedPending.length === 0 && importedOrg.length === 0) {
+        showToast('Aucune donnée valide trouvée dans ce fichier.');
+        return;
+      }
+
+      if (importedEntries.length > 0) {
+        setLocalEntries((prev) => {
+          const existingIds = new Set(prev.map((x) => x.id));
+          const additions = importedEntries.filter((x) => x && x.id && !existingIds.has(x.id));
+          return [...additions, ...prev];
+        });
+      }
+      if (importedPending.length > 0) {
+        setLocalPendingTasks((prev) => {
+          const existingIds = new Set(prev.map((x) => x.id));
+          const additions = importedPending.filter((x) => x && x.id && !existingIds.has(x.id));
+          return [...additions, ...prev];
+        });
+      }
+      if (importedOrg.length > 0) {
+        setLocalOrgNodes((prev) => {
+          const existingIds = new Set(prev.map((x) => x.id));
+          const additions = importedOrg.filter((x) => x && x.id && !existingIds.has(x.id));
+          return [...additions, ...prev];
+        });
+      }
+      showToast(
+        `Sauvegarde importée (${importedEntries.length} fiches, ${importedPending.length} tâches).`
+      );
+    } catch {
+      setAuthError('Fichier de sauvegarde JSON invalide.');
     }
   };
 
@@ -2249,6 +2487,33 @@ export default function App() {
                 Synchroniser Google
               </button>
             )}
+            <div className="grid grid-cols-2 gap-1.5 pt-1">
+              <button
+                type="button"
+                onClick={handleExportFullBackup}
+                title="Télécharger une sauvegarde complète JSON"
+                className="inline-flex items-center justify-center gap-1 px-2 py-1 text-[10px] font-semibold text-blue-100 bg-blue-950/70 border border-blue-700/70 rounded-lg hover:bg-blue-800/70 cursor-pointer"
+              >
+                <Download className="w-3 h-3" />
+                <span>Sauvegarde</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => backupFileInputRef.current?.click()}
+                title="Importer une sauvegarde JSON"
+                className="inline-flex items-center justify-center gap-1 px-2 py-1 text-[10px] font-semibold text-blue-100 bg-blue-950/70 border border-blue-700/70 rounded-lg hover:bg-blue-800/70 cursor-pointer"
+              >
+                <Upload className="w-3 h-3" />
+                <span>Importer</span>
+              </button>
+              <input
+                ref={backupFileInputRef}
+                type="file"
+                accept="application/json"
+                onChange={handleImportBackupFile}
+                className="hidden"
+              />
+            </div>
           </div>
         </div>
       </aside>
@@ -2317,15 +2582,70 @@ export default function App() {
 
         {/* Auth Error Notice (if any) */}
         {authError && (
-          <div className="mx-3 lg:mx-5 mt-3 p-3 bg-rose-50 border border-rose-300 rounded-2xl text-xs text-rose-800 flex items-center justify-between surface-3d-sm">
+          <div className="mx-3 lg:mx-5 mt-3 p-3 bg-rose-50 border border-rose-300 rounded-2xl text-xs text-rose-800 flex items-center justify-between gap-3 surface-3d-sm">
             <span>{authError}</span>
             <button
               type="button"
               onClick={() => setAuthError('')}
-              className="text-rose-800 hover:underline font-semibold cursor-pointer"
+              className="text-rose-800 hover:underline font-semibold cursor-pointer shrink-0"
             >
               Fermer
             </button>
+          </div>
+        )}
+
+        {/* Email verification notice if logged in via Firebase Email/Password without verification */}
+        {user && !user.emailVerified && (
+          <div className="mx-3 lg:mx-5 mt-3 p-3 bg-amber-50 border border-amber-300 rounded-2xl text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2 surface-3d-sm">
+            <span>
+              Votre adresse e-mail ({user.email}) n’est pas encore vérifiée : les données sont actuellement lues en mode local. Vérifiez votre boîte e-mail puis rechargez, ou connectez-vous via Google.
+            </span>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="inline-flex items-center gap-1 px-3 py-1 text-[11px] font-semibold rounded-lg bg-amber-600 text-white hover:bg-amber-700 cursor-pointer"
+            >
+              <RefreshCw className="w-3 h-3" />
+              <span>Actualiser</span>
+            </button>
+          </div>
+        )}
+
+        {/* Unsynced Local Data Recovery Banner */}
+        {canUseCloudDb && unsyncedLocalData.totalCount > 0 && (
+          <div className="mx-3 lg:mx-5 mt-3 p-3 bg-gradient-to-r from-amber-50 via-sky-50 to-emerald-50 border border-amber-300 rounded-2xl text-xs text-slate-900 flex flex-wrap items-center justify-between gap-3 surface-3d-sm">
+            <div className="space-y-0.5">
+              <div className="font-bold text-slate-900">
+                Données locales détectées sur ce navigateur ({unsyncedLocalData.entries.length} fiche(s),{' '}
+                {unsyncedLocalData.pendingTasks.length} tâche(s) pending)
+              </div>
+              <p className="text-[11px] text-slate-700">
+                Ces saisies avaient été enregistrées hors-ligne/mode local avant votre connexion Cloud Firestore. Cliquez pour les restaurer sur votre compte.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleExportFullBackup}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Exporter JSON</span>
+              </button>
+              <button
+                type="button"
+                disabled={syncingLocalToCloud}
+                onClick={handleSyncLocalToCloud}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-xl btn-3d-electric disabled:opacity-60 cursor-pointer"
+              >
+                <Cloud className="w-3.5 h-3.5" />
+                <span>
+                  {syncingLocalToCloud
+                    ? 'Restauration en cours...'
+                    : 'Restaurer vers Firestore'}
+                </span>
+              </button>
+            </div>
           </div>
         )}
 

@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, Lock, LogIn, Mail, ShieldCheck, UserPlus } from 'lucide-react';
-import { registerWithEmail, signInWithEmail } from '../firebase';
+import {
+  mapFirebaseAuthErrorMessage,
+  registerWithEmail,
+  sendPasswordReset,
+  signInWithEmail,
+} from '../firebase';
 
 interface LoginPageProps {
   configured: boolean;
@@ -49,6 +54,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [firebaseSignUpMode, setFirebaseSignUpMode] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [googleSubmitting, setGoogleSubmitting] = useState(false);
+  const [resetNotice, setResetNotice] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [needsEmailProviderSetup, setNeedsEmailProviderSetup] = useState(false);
   const [logoImgError, setLogoImgError] = useState(false);
@@ -145,6 +152,36 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     }
   };
 
+  const handleGoogleClick = async () => {
+    setErrorMsg('');
+    setResetNotice('');
+    setNeedsEmailProviderSetup(false);
+    setGoogleSubmitting(true);
+    try {
+      await onGoogleSignIn();
+    } finally {
+      setGoogleSubmitting(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    setErrorMsg('');
+    setResetNotice('');
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      setErrorMsg('Saisissez d’abord votre adresse e-mail ci-dessus, puis cliquez sur « Mot de passe oublié ? ».');
+      return;
+    }
+    try {
+      await sendPasswordReset(cleanEmail);
+      setResetNotice(
+        `Un e-mail de réinitialisation a été envoyé à ${cleanEmail} (vérifiez aussi vos spams).`
+      );
+    } catch (err) {
+      setErrorMsg(mapFirebaseAuthErrorMessage(err));
+    }
+  };
+
   const displayError = errorMsg || externalError;
 
   return (
@@ -233,6 +270,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 : 'Entrez vos identifiants pour accéder au suivi quotidien.'}
             </p>
           </div>
+
+          {resetNotice && (
+            <div
+              role="status"
+              className="mb-4 p-3 text-xs font-medium text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg leading-relaxed"
+            >
+              {resetNotice}
+            </div>
+          )}
 
           {displayError && (
             <div
@@ -366,12 +412,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             </button>
           </form>
 
-          {!backendAvailable && (
-            <div className="mt-3 text-center">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            {!backendAvailable ? (
               <button
                 type="button"
                 onClick={() => {
                   setErrorMsg('');
+                  setResetNotice('');
                   setFirebaseSignUpMode((prev) => !prev);
                 }}
                 className="text-xs font-medium text-blue-700 hover:underline cursor-pointer"
@@ -380,16 +427,31 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   ? 'Déjà un compte ? Se connecter'
                   : 'Première connexion sur cet hébergement ? Créer votre accès'}
               </button>
-            </div>
-          )}
+            ) : (
+              <span />
+            )}
+
+            <button
+              type="button"
+              onClick={handleForgotPassword}
+              className="text-xs font-medium text-slate-600 hover:text-blue-700 hover:underline cursor-pointer"
+            >
+              Mot de passe oublié ?
+            </button>
+          </div>
 
           <div className="mt-5 pt-4 border-t border-slate-200 space-y-2">
             <button
               type="button"
-              onClick={onGoogleSignIn}
-              className="w-full h-9 inline-flex items-center justify-center gap-2 px-3 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-300 rounded-xl hover:bg-white btn-3d-light cursor-pointer"
+              disabled={googleSubmitting}
+              onClick={handleGoogleClick}
+              className="w-full h-9 inline-flex items-center justify-center gap-2 px-3 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-300 rounded-xl hover:bg-white btn-3d-light disabled:opacity-60 cursor-pointer"
             >
-              <span>Connexion Google (Synchronisation Firestore)</span>
+              <span>
+                {googleSubmitting
+                  ? 'Ouverture de Google...'
+                  : 'Connexion Google (Synchronisation Firestore)'}
+              </span>
             </button>
           </div>
         </div>
